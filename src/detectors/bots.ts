@@ -86,9 +86,10 @@ function defaultResolver(): BotResolver {
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
+    // sem unref(): a promessa precisa sempre terminar. Com unref(), no Node 22 um script que só
+    // espera esta verificação sairia antes do tempo-limite, sem resposta. Custo: o desligamento
+    // pode esperar até `timeoutMs` (3 s) por uma verificação em andamento.
     timer = setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'ETIMEOUT' })), ms);
-    // não segura o processo aberto (desligamento do servidor, fim dos testes)
-    (timer as { unref?: () => void }).unref?.();
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }

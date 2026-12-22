@@ -115,7 +115,8 @@ test('verificador: uma consulta por IP, limite de consultas simultâneas, nova t
 
   // enxurrada de Googlebots falsos de IPs diferentes: no máximo maxPending consultas de uma vez
   const slow = dns(Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`198.51.100.${i}`, 'never'])));
-  const limited = createBotVerifier({ resolver: slow.resolver, maxPending: 4, timeoutMs: 60_000 });
+  // tempo-limite curto: a contagem abaixo acontece antes dele, e o processo não fica esperando
+  const limited = createBotVerifier({ resolver: slow.resolver, maxPending: 4, timeoutMs: 50 });
   for (let i = 0; i < 50; i++) limited.check(`198.51.100.${i}`, GOOGLEBOT_UA);
   assert.equal(slow.calls.reverse.length, 4);
 });
