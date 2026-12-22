@@ -7,6 +7,7 @@
 - A API pública não mudou: tudo que `cibertron` exportava continua exportado.
 
 ### Novo
+- `cibertron-secrets` (e `cibertron/scanner`): procura 266 formatos de credencial fora do `.env` no código atual e, com `--history`, em todo o histórico do git (todas as branches, tags, remotos, reflog e mensagens de commit; `--fetch-prs` inclui PRs do GitHub e MRs do GitLab). Confere `.env` fora do `.gitignore`, commitado no passado ou sem `.dockerignore`.
 - Entradas `cibertron/redis` (estado compartilhado) e `cibertron/ai` (proteção da IA embutida, sem o escudo HTTP).
 - `createMaze` exportado.
 - Lint (Biome), verificação de arquitetura (camadas e ciclos), cobertura e CI.

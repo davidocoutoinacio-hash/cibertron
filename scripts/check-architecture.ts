@@ -20,7 +20,10 @@ const allowed: Record<string, string[]> = {
   // o motor orquestra as peças, mas não conhece adaptadores nem a IA embutida
   core: ['detectors', 'deception', 'shared'],
   adapters: ['core'],
+  // varredura de credenciais: ferramenta de desenvolvimento, independente do escudo
+  scanner: [],
   'cli.ts': ['core'],
+  'secrets-cli.ts': ['scanner'],
   'index.ts': ['core', 'adapters', 'detectors', 'deception', 'shared', 'ai'],
 };
 

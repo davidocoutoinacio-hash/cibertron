@@ -16,6 +16,8 @@ jobs:
         node: ['22.18', '24', '26']
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # histórico completo, para a varredura de credenciais
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
@@ -28,6 +30,8 @@ jobs:
       - run: npm run lint
       - run: npm run check:architecture
       - run: npm run coverage
+      - name: Credenciais no código e no histórico
+        run: node src/secrets-cli.ts . --history
       - run: npm run build
       - name: Entradas do pacote
-        run: node --input-type=module -e "for (const s of ['cibertron','cibertron/redis','cibertron/ai']) await import(s)"
+        run: node --input-type=module -e "for (const s of ['cibertron','cibertron/redis','cibertron/ai','cibertron/scanner']) await import(s)"

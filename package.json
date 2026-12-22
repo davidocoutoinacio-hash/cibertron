@@ -19,13 +19,18 @@
       "types": "./dist/ai/index.d.ts",
       "default": "./dist/ai/index.js"
     },
+    "./scanner": {
+      "types": "./dist/scanner/index.d.ts",
+      "default": "./dist/scanner/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "dist"
   ],
   "bin": {
-    "cibertron-logs": "./dist/cli.js"
+    "cibertron-logs": "./dist/cli.js",
+    "cibertron-secrets": "./dist/secrets-cli.js"
   },
   "scripts": {
     "test": "node --test \"test/*.test.ts\"",
@@ -33,9 +38,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome lint",
     "check:architecture": "node scripts/check-architecture.ts",
-    "check": "npm run typecheck && npm run lint && npm run check:architecture && npm test",
+    "check": "npm run typecheck && npm run lint && npm run check:architecture && npm test && npm run secrets",
     "build": "rm -rf dist && tsc",
-    "prepublishOnly": "npm run check && npm run build"
+    "prepublishOnly": "npm run check && npm run build",
+    "secrets": "node src/secrets-cli.ts . --history"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

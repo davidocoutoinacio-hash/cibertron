@@ -4,7 +4,7 @@ Escudo plugável para aplicações web contra agentes de IA ofensivos. Detecta, 
 
 **Premissa:** "detectar IA" pelo tráfego é pouco confiável, porque qualquer cabeçalho pode ser falsificado. Por isso a biblioteca aposta no que não depende de o atacante se declarar: **comportamento** (varredura de caminhos) e **engano** (iscas e armadilhas que só um atacante usaria). Quem cai numa isca se denuncia sem margem para falso positivo.
 
-**Sumário:** [O que faz](#o-que-faz) · [Instalação rápida](#instalação-rápida) · [Colocando em produção](#colocando-em-produção) · [Neutralização](#como-a-neutralização-funciona) · [Atacante adaptativo](#atacante-adaptativo) · [Labirinto](#labirinto) · [Atacante cuidadoso](#atacante-cuidadoso) · [Várias instâncias (Redis)](#várias-instâncias-redis) · [Rastreamento](#rastreamento-o-que-dá-e-o-que-não-dá) · [Detecção de varredura](#detecção-de-varredura) · [Logs antigos](#analisar-logs-antigos) · [IA embutida](#ia-embutida-no-seu-produto) · [Referência](#referência) · [Eventos](#eventos) · [Limites](#limites-conhecidos) · [Arquitetura](#arquitetura)
+**Sumário:** [O que faz](#o-que-faz) · [Instalação rápida](#instalação-rápida) · [Colocando em produção](#colocando-em-produção) · [Neutralização](#como-a-neutralização-funciona) · [Atacante adaptativo](#atacante-adaptativo) · [Labirinto](#labirinto) · [Atacante cuidadoso](#atacante-cuidadoso) · [Várias instâncias (Redis)](#várias-instâncias-redis) · [Rastreamento](#rastreamento-o-que-dá-e-o-que-não-dá) · [Detecção de varredura](#detecção-de-varredura) · [Logs antigos](#analisar-logs-antigos) · [IA embutida](#ia-embutida-no-seu-produto) · [Credenciais no código](#credenciais-no-código-e-no-histórico-do-git) · [Referência](#referência) · [Eventos](#eventos) · [Limites](#limites-conhecidos) · [Arquitetura](#arquitetura)
 
 ## O que faz
 
@@ -20,6 +20,7 @@ Escudo plugável para aplicações web contra agentes de IA ofensivos. Detecta, 
 | **Volume anômalo** | Conta que baixa ou envia muito acima da população e do próprio histórico | Boa para vazamento e raspagem; exportação legítima também gera pico |
 | **Várias instâncias** | Estado compartilhado por Redis, cifrado e autenticado | Pega na mesma tentativa que uma instância só |
 | **Proteger a IA embutida** | Firewall de ferramentas, SSRF, vazamento por markdown, segredos, canário | Veja "IA embutida" abaixo |
+| **Credenciais no código** | `cibertron-secrets`: 266 formatos de chave, token, senha e chave privada fora do `.env`, no código atual e em todo o histórico do git (commits, branches, tags, PRs, reflog) | Formatos com prefixo: forte. Sem prefixo: depende do nome da variável |
 
 ## Instalação rápida
 
@@ -91,6 +92,7 @@ No middleware do Next.js o status final não é visível, então a detecção de
 7. **Insira `trapHtml`** nas páginas com `Cache-Control: private, no-store` e acrescente `robotsTxt()` ao seu `robots.txt`.
 8. **Com mais de uma instância**, configure o Redis compartilhado (veja [Várias instâncias](#várias-instâncias-redis)) com `requireSecure: true`.
 9. **Defina a retenção** dos eventos (contêm IPs, que são dado pessoal pela LGPD).
+10. **Rode `npx cibertron-secrets . --history --fetch-prs`** no projeto e troque toda credencial que aparecer. Depois, deixe `cibertron-secrets` no CI e no pre-commit (veja [Credenciais no código](#credenciais-no-código-e-no-histórico-do-git)).
 
 ## Como a neutralização funciona
 
@@ -395,6 +397,70 @@ Lista os clientes mais perigosos e, antes deles, os achados que não são de um 
 
 Esses módulos não dependem do escudo HTTP. Para usar só eles: `import { createToolSession, safeFetch } from 'cibertron/ai'`.
 
+## Credenciais no código e no histórico do git
+
+`cibertron-secrets` procura credenciais escritas fora do `.env`: no código atual e, com `--history`, em todo o histórico do git. Serve para impedir que um segredo vá para produção ou para o repositório.
+
+```sh
+npx cibertron-secrets                       # pergunta a pasta
+npx cibertron-secrets ./meu-projeto         # código atual
+npx cibertron-secrets ./meu-projeto --history             # + todo o histórico do git
+npx cibertron-secrets ./meu-projeto --history --fetch-prs # + todas as PRs do GitHub/GitLab
+```
+
+```
+2 credencial(is) fora do .env em 1 arquivo(s) · 214 arquivos que iriam para o repositório verificados
+
+src/pagamento.ts
+  12:18     ALTA   #45 Stripe secreta produção  sk_live_…(107)
+  30:9      MÉDIA  Segredo atribuído direto no código  Minha…(15)
+
+Histórico do git · 1.284 commits, 37 referências (branches, tags, remotos, PRs) · 9.912 versões de arquivo verificadas
+1 credencial(is) no histórico: 0 ainda no código atual, 1 só no histórico.
+
+  ALTA   #110 GitHub token clássico  ghp_9fK2…(40)  só no histórico
+         scripts/deploy.sh:4
+         entrou em 3f2a9c1b7e (2024-03-02, Fulano): script de deploy
+         em: main, origin/pr/212 · 3 versões
+```
+
+O segredo nunca aparece inteiro: o relatório vai para logs de CI. A impressão digital (sha256 curto, no `--json`) acha o mesmo valor em outros lugares sem expô-lo.
+
+**O que é verificado**
+
+| Onde | O quê |
+| --- | --- |
+| Código atual | Num repositório git, só o que iria para o repositório (respeita o `.gitignore`; `--all-files` inclui o resto). Fora de git, tudo menos `node_modules`, `dist`, `build` etc. |
+| Histórico (`--history`) | Cada versão de cada arquivo em todos os commits de todas as branches, tags e remotos, mais o reflog local (commits reescritos com `amend`, `rebase` ou `reset`) e as mensagens de commit. Mostra o commit que introduziu o valor, quem fez, onde ele está (branches, PRs) e se ainda está no código atual |
+| PRs (`--fetch-prs`) | Baixa `refs/pull/*` (GitHub) e `refs/merge-requests/*` (GitLab) do `origin` (ou `--remote`): inclui PRs fechadas e de forks, que um clone comum não traz |
+| Arquivos `.env` | Não são varridos (é onde os segredos devem estar), mas são conferidos: fora do `.gitignore`, já commitados (mesmo se removidos depois) ou sem exclusão no `.dockerignore` quando há `Dockerfile` |
+
+**Os 266 formatos.** Nuvem e hospedagem (AWS, Google, Azure, Alibaba, DigitalOcean, Vercel, Cloudflare, Supabase...), pagamentos (Stripe, Mercado Pago, Asaas, Pagar.me, Square, Adyen...), marketplaces (Mercado Livre, Amazon, Shopify, WooCommerce...), IA (OpenAI, Anthropic, Hugging Face, Groq...), DevOps (GitHub, GitLab, npm, Docker Hub, Vault...), observabilidade, mensagens (Slack, Discord, Telegram, Twilio, SendGrid...), strings de conexão com senha (Postgres, MySQL, MongoDB, Redis, SQL Server, JDBC, AMQP, SMTP, FTP), cripto (chaves WIF, BIP32, BIP38, seed phrase, Ethereum, Nostr, PEM, PGP, PuTTY, age), JWT, cabeçalhos `Authorization`, kubeconfig, Docker config, `.netrc`, hashes de senha e variáveis sem prefixo (`DD_API_KEY`, `MerchantKey`...). Além da lista, senha, segredo ou token atribuído direto no código.
+
+**Como evita alarme falso.** Prefixos curtos (`sk-`, `pat`, `EAA`, `live_`, `API-`) só valem com o tamanho e o alfabeto do formato real. Chaves Bitcoin precisam passar no checksum Base58, JWT precisa decodificar, a chave Ethereum e a seed phrase precisam de contexto na linha (`wallet`, `mnemonic`...). Valores de exemplo (`xxxx`, `<sua-chave>`, `${VAR}`, `EXAMPLE`, `example.com`, `foobared`) e leituras do ambiente (`process.env.X`) são ignorados. Chaves feitas para serem públicas (Stripe `pk_`, Supabase anon, endereços de carteira) só aparecem com `--public`. Medido em 3.621 arquivos de `node_modules` (TypeScript, Biome, redis, ioredis; 22 MB em 3,5 s): nenhum alarme falso depois dos ajustes.
+
+**Falso positivo:** escreva `cibertron-ignore` na linha (ou na anterior) ou ponha o caminho no `.cibertronignore` (um glob por linha).
+
+**No CI e no pre-commit.** O código de saída é 0 sem achados, 1 com credencial (o commit ou deploy deve parar) e 2 em erro. `--fail-on alta` deixa os achados de gravidade média passarem.
+
+```yaml
+# GitHub Actions
+- uses: actions/checkout@v4
+  with: { fetch-depth: 0 }          # histórico completo
+- run: npx cibertron-secrets . --history
+```
+
+```sh
+# .git/hooks/pre-commit (ou husky)
+npx cibertron-secrets . || exit 1
+```
+
+**Achou no histórico? Troque a credencial.** Apagar do código ou reescrever o histórico (`git filter-repo`) não resolve sozinho: todo clone, fork e PR já tem a cópia, e no GitHub as PRs antigas guardam uma cópia que só o suporte remove. Reescrever o histórico é opcional, exige force push e que todos reclonem.
+
+**Limites.** Formatos sem prefixo dependem do nome da variável. A seed phrase é reconhecida pelo formato (12 a 24 palavras com contexto), sem conferir a lista de palavras BIP-39. Não varre objetos soltos (commits que nenhuma referência nem o reflog alcançam) nem PRs de outros remotos além do indicado. Arquivos binários e maiores que `--max-size` (1 MB) são pulados.
+
+Também por código: `import { scanDirectory, scanHistory, scanText } from 'cibertron/scanner'`.
+
 ## Referência
 
 ### Opções do escudo
@@ -532,6 +598,8 @@ src/
   deception/    honeytokens, maze (labirinto), challenge (prova de trabalho)
   shared/       protocol, envelope (AES-256-GCM), replicator, redis, memory  → cibertron/redis
   ai/           prompt, tools, output, secrets, egress                       → cibertron/ai
+  scanner/      rules (266 formatos), validators, scan (pasta), history (git), report → cibertron/scanner
+  secrets-cli.ts  cibertron-secrets
 ```
 
 Regras de dependência, conferidas por `npm run check:architecture` (também no CI):
@@ -543,6 +611,7 @@ Regras de dependência, conferidas por `npm run check:architecture` (também no 
 | `ai/` | só `core/events.ts` e `core/network.ts` (não depende do escudo HTTP) |
 | `core/` | `detectors/`, `deception/`, `shared/`; nunca `adapters/` nem `ai/` |
 | `adapters/` | `core/` |
+| `scanner/` | nada do projeto (ferramenta de desenvolvimento, fora do escudo) |
 
 Nenhum ciclo é permitido. O motor recebe relógio, armazenamento e eventos por injeção, por isso os testes rodam sem rede e sem Redis (exceto o de integração).
 
@@ -550,10 +619,11 @@ Nenhum ciclo é permitido. O motor recebe relógio, armazenamento e eventos por 
 
 ```sh
 npm install
-npm run check     # tipos + lint + arquitetura + testes (o mesmo que o CI roda)
-npm test          # 96 testes: 12 labirinto, 13 adaptativo, 13 cuidadoso, 5 volume, 15 multi-instância, 1 com Redis real
+npm run check     # tipos + lint + arquitetura + testes + cibertron-secrets no próprio repositório (o mesmo que o CI roda)
+npm test          # 118 testes: 17 de credenciais (9 de formatos, 8 com repositórios git reais), 12 labirinto, 13 adaptativo,
+                  # 13 cuidadoso, 5 volume, 15 multi-instância, 1 com Redis real
                   # (o de Redis real sobe um redis-server temporário com senha e ACL; é pulado se não houver)
-npm run coverage  # cobertura (hoje: 97% das linhas, 90% dos ramos)
+npm run coverage  # cobertura (hoje: 97% das linhas, 89% dos ramos)
 npm run build
 ```
 
