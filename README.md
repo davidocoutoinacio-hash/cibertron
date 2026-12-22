@@ -78,7 +78,7 @@ app.use(shield.middleware);
 // armadilhas invisíveis nas páginas HTML (a página NÃO pode ir para cache compartilhado)
 app.get('/', (req, res) => {
   res.set('cache-control', 'private, no-store');
-  res.send(`<html><body>...${shield.trapHtml(req, 'https://seusite.com.br')}</body></html>`);
+  res.send(`<html><body>...${shield.trapHtml(req, 'https://seusite.example')}</body></html>`);
 });
 
 // iscas digitadas em formulários de login
@@ -478,10 +478,10 @@ Declara, nos lugares onde robôs e agentes de IA procuram, que o site **não aut
 const shield = createHttpShield({
   secret: process.env.SHIELD_SECRET,
   policy: {
-    site: 'loja.com.br',
-    contact: 'seguranca@loja.com.br',            // pedido de autorização e security.txt
-    policyUrl: 'https://loja.com.br/ai-terms.html',
-    sitemap: 'https://loja.com.br/sitemap.xml',
+    site: 'loja.example',
+    contact: 'seguranca@loja.example',            // pedido de autorização e security.txt
+    policyUrl: 'https://loja.example/ai-terms.html',
+    sitemap: 'https://loja.example/sitemap.xml',
   },
 });
 ```
@@ -534,7 +534,7 @@ import { createPolicy } from 'cibertron';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-for (const file of createPolicy({ site: 'loja.com.br', contact: 'seguranca@loja.com.br' }).files()) {
+for (const file of createPolicy({ site: 'loja.example', contact: 'seguranca@loja.example' }).files()) {
   mkdirSync(dirname(`public${file.path}`), { recursive: true });
   writeFileSync(`public${file.path}`, file.body);
 }

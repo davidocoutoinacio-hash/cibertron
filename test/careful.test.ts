@@ -158,7 +158,7 @@ test('passe e prova não se transferem: amarrados à rede, assinados, sem redire
   assert.equal(s.engine.before(meta('10.7.7.7', '/x', { ...API, cookie: tampered })).action, 'challenge');
   assert.equal(s.engine.before(meta('10.7.7.7', '/x', { ...API, cookie })).action, 'allow');
   // retorno só para o próprio site
-  const evil = s.engine.before(meta('10.7.7.7', solve(s.engine.before(meta('10.7.7.7', '/y', API))).replace(/&r=[^&]*/, '&r=%2F%2Fatacante.com'), API));
+  const evil = s.engine.before(meta('10.7.7.7', solve(s.engine.before(meta('10.7.7.7', '/y', API))).replace(/&r=[^&]*/, '&r=%2F%2Fatacante.example'), API));
   assert.equal(evil.action !== 'allow' && evil.headers.location, '/');
 });
 
@@ -221,7 +221,7 @@ test('rota protegida não se revela a anônimos (hideForbidden, adaptador Fetch)
     return new Response(notFound, { status: 404, headers: { 'content-type': 'text/html' } });
   });
   const get = async (path: string, headers: Record<string, string> = {}) => {
-    const r = await app(new Request(`https://loja.com.br${path}`, { headers }));
+    const r = await app(new Request(`https://loja.example${path}`, { headers }));
     return `${r.status} ${await r.text()}`;
   };
   await get('/sumiu'); // o escudo aprende o 404 real

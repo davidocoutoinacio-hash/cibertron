@@ -46,7 +46,7 @@ function allowed(robots: string, agent: string, path: string): boolean {
 const T = Date.UTC(2026, 11, 22);
 
 test('padrão: buscadores liberados, treino de IA e raspagem bloqueados', () => {
-  const robots = createPolicy({ site: 'loja.com.br', now: () => T }).robotsTxt(['/area-restrita-9f3a']);
+  const robots = createPolicy({ site: 'loja.example', now: () => T }).robotsTxt(['/area-restrita-9f3a']);
   for (const bot of SEARCH_AGENTS) assert.equal(allowed(robots, bot, '/produtos'), true, bot);
   for (const bot of AI_TRAINING_AGENTS) assert.equal(allowed(robots, bot, '/produtos'), false, bot);
   assert.equal(allowed(robots, 'Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)', '/'), false);
@@ -78,18 +78,18 @@ test('opções mudam quem é bloqueado', () => {
   const robots = p({ disallow: ['/export.csv'] });
   assert.match(robots, /^Disallow: \/export\.csv$/m);
   assert.equal(allowed(robots, 'Mozilla', '/export.csv'), false);
-  assert.match(p({ sitemap: 'https://loja.com.br/sitemap.xml' }), /^Sitemap: https:\/\/loja\.com\.br\/sitemap\.xml$/m);
+  assert.match(p({ sitemap: 'https://loja.example/sitemap.xml' }), /^Sitemap: https:\/\/loja\.example\/sitemap\.xml$/m);
 });
 
 test('ai.txt, tdmrep.json e cabeçalhos reservam o treino sem tirar da busca', () => {
-  const policy = createPolicy({ policyUrl: 'https://loja.com.br/ai-terms.html', now: () => T });
+  const policy = createPolicy({ policyUrl: 'https://loja.example/ai-terms.html', now: () => T });
   assert.match(policy.aiTxt(), /^User-Agent: \*\nDisallow: \/$/m);
-  assert.deepEqual(JSON.parse(policy.tdmrep()), [{ location: '/*', 'tdm-reservation': 1, 'tdm-policy': 'https://loja.com.br/ai-terms.html' }]);
+  assert.deepEqual(JSON.parse(policy.tdmrep()), [{ location: '/*', 'tdm-reservation': 1, 'tdm-policy': 'https://loja.example/ai-terms.html' }]);
   const h = policy.headers();
   assert.equal(h['tdm-reservation'], '1');
   assert.equal(h['x-robots-tag'], 'noai, noimageai');
   assert.doesNotMatch(h['x-robots-tag']!, /noindex|nofollow/, 'não pode tirar o site da busca');
-  assert.equal(h.link, '<https://loja.com.br/ai-terms.html>; rel="terms-of-service"');
+  assert.equal(h.link, '<https://loja.example/ai-terms.html>; rel="terms-of-service"');
   assert.ok(policy.metaTags().includes('<meta name="tdm-reservation" content="1">'));
 
   const open = createPolicy({ aiTraining: true, now: () => T });
@@ -99,13 +99,13 @@ test('ai.txt, tdmrep.json e cabeçalhos reservam o treino sem tirar da busca', (
 });
 
 test('termos: os dois idiomas, o que é proibido, o contato e HTML seguro', () => {
-  const policy = createPolicy({ site: 'loja<script>', contact: 'seguranca@loja.com.br', now: () => T });
+  const policy = createPolicy({ site: 'loja<script>', contact: 'seguranca@loja.example', now: () => T });
   const text = policy.terms('text');
   assert.match(text, /Testes de segurança/);
   assert.match(text, /Security testing/);
   assert.match(text, /treinar.*modelos de inteligência artificial/);
   assert.match(text, /Raspagem/);
-  assert.match(text, /seguranca@loja\.com\.br/);
+  assert.match(text, /seguranca@loja\.example/);
   assert.match(text, /Atualizado em 2026-12-22/);
   const html = policy.terms('html');
   assert.doesNotMatch(html, /<script>/, 'o nome do site é escapado');
@@ -122,11 +122,11 @@ test('termos: os dois idiomas, o que é proibido, o contato e HTML seguro', () =
 
 test('security.txt (RFC 9116) só com contato, com validade menor que um ano', () => {
   assert.equal(createPolicy({ now: () => T }).files().some((f) => f.path === '/.well-known/security.txt'), false);
-  const file = createPolicy({ contact: 'seguranca@loja.com.br', now: () => T }).files().find((f) => f.path === '/.well-known/security.txt')!;
-  assert.match(file.body, /^Contact: mailto:seguranca@loja\.com\.br$/m);
+  const file = createPolicy({ contact: 'seguranca@loja.example', now: () => T }).files().find((f) => f.path === '/.well-known/security.txt')!;
+  assert.match(file.body, /^Contact: mailto:seguranca@loja\.example$/m);
   const expires = Date.parse(/^Expires: (.+)$/m.exec(file.body)![1]!);
   assert.ok(expires > T && expires - T < 365 * 24 * 60 * 60_000);
-  assert.match(createPolicy({ contact: 'https://loja.com.br/seguranca', now: () => T }).securityTxt()!, /^Contact: https:\/\/loja\.com\.br\/seguranca$/m);
+  assert.match(createPolicy({ contact: 'https://loja.example/seguranca', now: () => T }).securityTxt()!, /^Contact: https:\/\/loja\.example\/seguranca$/m);
   assert.throws(() => createPolicy({ termsPath: 'termos' }), /começar com \//);
 });
 
@@ -137,7 +137,7 @@ const meta = (ip: string, url: string, method = 'GET'): RequestMeta =>
   ({ ip, method, url, header: (n) => ({ 'user-agent': CHROME, accept: 'text/html' } as Record<string, string>)[n.toLowerCase()] });
 
 test('escudo serve os termos para todos, inclusive em quarentena, sem pontuar como varredura', () => {
-  const engine = createShieldEngine({ secret: 's', now: () => T, policy: { site: 'loja.com.br', contact: 'seg@loja.com.br' } });
+  const engine = createShieldEngine({ secret: 's', now: () => T, policy: { site: 'loja.example', contact: 'seg@loja.example' } });
   const robots = engine.before(meta('192.0.2.1', '/robots.txt'));
   assert.equal(robots.action, 'serve');
   assert.ok('body' in robots && String(robots.body).includes(`Disallow: ${engine.trapPrefix}/`), 'robots.txt inclui as armadilhas');
@@ -173,7 +173,7 @@ test('sem policy, nada muda: robots.txt é da aplicação e não há cabeçalhos
 });
 
 test('adaptador Node: termos servidos e cabeçalhos em toda resposta (a aplicação pode sobrescrever)', async (t) => {
-  const shield = createHttpShield({ secret: 's', now: () => T, policy: { policyUrl: 'https://loja.com.br/ai-terms.html' } });
+  const shield = createHttpShield({ secret: 's', now: () => T, policy: { policyUrl: 'https://loja.example/ai-terms.html' } });
   const server = createServer((req, res) => {
     // middleware anterior (ex.: helmet) já definiu o cabeçalho: o escudo não sobrescreve
     if (req.url === '/antes') res.setHeader('x-robots-tag', 'noarchive');
@@ -191,7 +191,7 @@ test('adaptador Node: termos servidos e cabeçalhos em toda resposta (a aplicaç
   assert.equal(await page.text(), 'ok');
   assert.equal(page.headers.get('tdm-reservation'), '1');
   assert.equal(page.headers.get('x-robots-tag'), 'noai, noimageai');
-  assert.equal(page.headers.get('link'), '<https://loja.com.br/ai-terms.html>; rel="terms-of-service"');
+  assert.equal(page.headers.get('link'), '<https://loja.example/ai-terms.html>; rel="terms-of-service"');
   assert.equal((await fetch(`${base}/proprio`, { headers: { 'user-agent': CHROME } })).headers.get('x-robots-tag'), 'noindex');
   assert.equal((await fetch(`${base}/antes`, { headers: { 'user-agent': CHROME } })).headers.get('x-robots-tag'), 'noarchive');
 
@@ -203,10 +203,10 @@ test('adaptador Node: termos servidos e cabeçalhos em toda resposta (a aplicaç
 
 test('adaptador Fetch: cabeçalhos mesmo em resposta imutável', async () => {
   const shield = createFetchShield({ secret: 's', now: () => T, policy: {}, clientIp: () => '192.0.2.1' });
-  const req = (path: string) => new Request(`https://loja.com.br${path}`, { headers: { 'user-agent': CHROME } });
-  const redirect = await shield.handle(req('/velho'), () => Response.redirect('https://loja.com.br/novo', 301));
+  const req = (path: string) => new Request(`https://loja.example${path}`, { headers: { 'user-agent': CHROME } });
+  const redirect = await shield.handle(req('/velho'), () => Response.redirect('https://loja.example/novo', 301));
   assert.equal(redirect.status, 301);
-  assert.equal(redirect.headers.get('location'), 'https://loja.com.br/novo');
+  assert.equal(redirect.headers.get('location'), 'https://loja.example/novo');
   assert.equal(redirect.headers.get('tdm-reservation'), '1');
   const tdm = await shield.handle(req('/.well-known/tdmrep.json'), () => new Response('app'));
   assert.equal(JSON.parse(await tdm.text())[0]['tdm-reservation'], 1);

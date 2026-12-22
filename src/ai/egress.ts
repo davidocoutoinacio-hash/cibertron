@@ -7,7 +7,7 @@ import { isPublicAddress } from '../core/network.ts';
 export { isPublicAddress };
 
 export interface UrlPolicy {
-  /** Hosts permitidos. `api.exemplo.com` é exato; `*.exemplo.com` cobre só subdomínios. */
+  /** Hosts permitidos. `api.exemplo.example` é exato; `*.exemplo.example` cobre só subdomínios. */
   allowHosts: readonly string[];
   allowHttp?: boolean;
 }

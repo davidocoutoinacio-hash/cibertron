@@ -160,7 +160,7 @@ test('comparar respostas de um IP limpo e de um em quarentena não revela o mund
     return new Response(notFoundPage, { status: 404, headers: { 'content-type': 'text/html' } });
   });
   const get = async (path: string, ip: string) => {
-    const r = await app(new Request(`https://loja.com.br${path}`, { headers: { 'x-ip': ip, ...BROWSER } }));
+    const r = await app(new Request(`https://loja.example${path}`, { headers: { 'x-ip': ip, ...BROWSER } }));
     return `${r.status} ${await r.text()}`;
   };
 

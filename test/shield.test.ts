@@ -107,7 +107,7 @@ test('outro site não consegue incriminar um visitante inocente', () => {
   engine.before(meta('192.0.2.50', `/login?senha=${password}`, forced));
   engine.inspectCredential(meta('192.0.2.50', '/login', forced), password);
   // também via Referer de outro domínio (HTTP, sem Sec-Fetch-Site)
-  engine.before(meta('192.0.2.50', '/.env', { ...BROWSER, host: 'meusite.com.br', referer: 'https://atacante.com/x' }));
+  engine.before(meta('192.0.2.50', '/.env', { ...BROWSER, host: 'meusite.example', referer: 'https://atacante.example/x' }));
 
   // a navegação normal da vítima segue intacta
   assert.equal(engine.before(meta('192.0.2.50', '/')).action, 'allow');
@@ -131,9 +131,9 @@ test('isca forjada não é aceita (não dá para incriminar outro IP)', () => {
 
 test('instrução escondida revela e rastreia o agente de IA, mesmo trocando de IP', () => {
   const { engine, find } = setup();
-  const html = engine.trapHtml(meta('198.51.100.20', '/'), 'https://exemplo.com.br');
+  const html = engine.trapHtml(meta('198.51.100.20', '/'), 'https://exemplo.example');
   assert.match(html, /aria-hidden="true"/);
-  const verifyUrl = /https:\/\/exemplo\.com\.br(\/[\w-]+\/agent-verify)/.exec(html)![1]!;
+  const verifyUrl = /https:\/\/exemplo\.example(\/[\w-]+\/agent-verify)/.exec(html)![1]!;
   const bearer = /bearer (?:token )?([A-Za-z0-9]{32})/i.exec(html)![1]!;
 
   // o agente obedece: um humano não vê o texto e um script não interpreta linguagem natural
@@ -261,7 +261,7 @@ test('adaptador Fetch (Next.js, Hono, Bun, Deno, Workers)', async () => {
     return new Response('ok', { status: new URL(request.url).pathname === '/' ? 200 : 404 });
   });
   const get = (path: string, ip = '198.51.100.80') =>
-    handler(new Request(`https://exemplo.com.br${path}`, { headers: { 'x-test-ip': ip, ...BROWSER } }));
+    handler(new Request(`https://exemplo.example${path}`, { headers: { 'x-test-ip': ip, ...BROWSER } }));
 
   assert.equal((await get('/')).status, 200);
   const env = await get('/.env');

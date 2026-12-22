@@ -277,7 +277,7 @@ test('quem lê o Redis (ou escuta o canal) não vê IPs, contas, iscas nem motiv
   const env = a.before(meta('203.0.113.80', '/.env'));
   const password = /_PASS(?:WORD)?=(\S+)/.exec(String(env.action !== 'allow' && env.body))![1]!;
   a.block('198.51.100.81', 'motivo-secreto');
-  const user = meta('198.51.100.82', '/api/pedidos/1001', { ...BROWSER, cookie: 's=1' }, { authenticated: true, identity: 'maria@empresa.com' });
+  const user = meta('198.51.100.82', '/api/pedidos/1001', { ...BROWSER, cookie: 's=1' }, { authenticated: true, identity: 'maria@empresa.example' });
   a.after(user, 200, false, { out: 1_000 });
   await c.sync();
   const raw = [...c.hub.state.keys(), ...c.hub.state.values(), ...heard];
@@ -285,7 +285,7 @@ test('quem lê o Redis (ou escuta o canal) não vê IPs, contas, iscas nem motiv
   const decoded = raw.map((x) => Buffer.from(x.replace(/^(v2|f)\./, ''), 'base64url').toString('latin1'));
   const everything = [...raw, ...decoded].join('\n');
   assert.ok(heard.length > 0 && c.hub.state.size > 0);
-  for (const secret of ['203.0.113.80', '198.51.100.81', '198.51.100.82', 'maria@empresa.com', password, 'motivo-secreto', '/api/pedidos']) {
+  for (const secret of ['203.0.113.80', '198.51.100.81', '198.51.100.82', 'maria@empresa.example', password, 'motivo-secreto', '/api/pedidos']) {
     assert.ok(!everything.includes(secret), `"${secret}" não pode aparecer`);
   }
   await spy.close?.();

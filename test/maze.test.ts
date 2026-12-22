@@ -193,7 +193,7 @@ test('adaptador Fetch serve o labirinto sem tocar a aplicação', async () => {
     return new Response('app');
   });
   const root = disallowed(shield.robotsTxt())[0]!;
-  const r = await app(new Request(`https://site.com.br${root}/wiki`));
+  const r = await app(new Request(`https://site.example${root}/wiki`));
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('x-robots-tag'), 'noindex, nofollow');
   assert.match(await r.text(), /<h1>/);
