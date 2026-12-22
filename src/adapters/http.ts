@@ -188,6 +188,10 @@ export function createHttpShield(options: HttpShieldOptions = {}) {
       send(res, decision);
       return false;
     }
+    // termos (com `policy`): a aplicação ainda pode sobrescrever qualquer um deles
+    for (const [name, value] of Object.entries(engine.policyHeaders())) {
+      if (!res.hasHeader(name)) res.setHeader(name, value);
+    }
     captureNotFound(req, res);
     hideForbidden(req, res);
     const sent = countBytes(res);

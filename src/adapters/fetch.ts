@@ -57,6 +57,21 @@ export function createFetchShield(options: FetchShieldOptions) {
     }
   }
 
+  /** Acrescenta os cabeçalhos dos termos (com `policy`) que a aplicação não definiu. */
+  function withPolicyHeaders(response: Response): Response {
+    const missing = Object.entries(engine.policyHeaders()).filter(([name]) => !response.headers.has(name));
+    if (missing.length === 0) return response;
+    try {
+      for (const [name, value] of missing) response.headers.set(name, value);
+      return response;
+    } catch {
+      // cabeçalhos imutáveis (ex.: resposta de fetch() ou Response.redirect): copia
+      const copy = new Response(response.body, response);
+      for (const [name, value] of missing) copy.headers.set(name, value);
+      return copy;
+    }
+  }
+
   /** Passa a requisição pelo escudo e, se liberada, pela sua aplicação. */
   async function handle(request: Request, next: (request: Request) => Response | Promise<Response>): Promise<Response> {
     const meta = toMeta(request);
@@ -64,7 +79,7 @@ export function createFetchShield(options: FetchShieldOptions) {
     if (decision.action !== 'allow') {
       return new Response(decision.body, { status: decision.status, headers: decision.headers });
     }
-    const response = await next(request);
+    const response = withPolicyHeaders(await next(request));
     // a Fetch API só informa o tamanho declarado (Content-Length); respostas em streaming não são medidas
     engine.after(meta, response.status, options.isMiss?.(request, response), {
       out: Number(response.headers.get('content-length')) || 0,

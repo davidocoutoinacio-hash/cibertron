@@ -7,6 +7,7 @@ import type { VolumeOptions } from '../detectors/volume.ts';
 import type { DeceptionOptions } from '../deception/honeytokens.ts';
 import type { ReplicatorOptions } from '../shared/replicator.ts';
 import type { SharedStore } from '../shared/protocol.ts';
+import type { PolicyOptions } from '../policy/policy.ts';
 
 /** Requisição em formato neutro: os adaptadores (Node, Fetch) convertem para isto. */
 export interface RequestMeta {
@@ -108,6 +109,12 @@ export interface ShieldOptions {
    * (entram no robots.txt como proibidas e valem como armadilha). `pagesPerMinute`: orçamento
    * por atacante (depois, 429 plausível). `delayMs`: entrega cada página aos poucos. `false` desliga.
    */
+  /**
+   * Termos para robôs e agentes de IA (robots.txt, ai.txt, llms.txt, tdmrep.json, security.txt,
+   * página de termos). O escudo serve os arquivos e acrescenta cabeçalhos às respostas. O
+   * robots.txt já inclui as armadilhas. Não impede acesso: registra que ele não foi autorizado.
+   */
+  policy?: PolicyOptions;
   maze?: {
     roots?: readonly string[]; language?: 'pt' | 'en'; pageBytes?: number; pagesPerMinute?: number; delayMs?: number;
   } | false;
@@ -144,7 +151,7 @@ export interface ClientInfo {
 export type Decision =
   | { action: 'allow'; client: ClientInfo }
   | {
-      action: 'block' | 'deceive' | 'rate-limit' | 'tarpit' | 'challenge';
+      action: 'block' | 'deceive' | 'rate-limit' | 'tarpit' | 'challenge' | 'serve';
       status: number;
       headers: Record<string, string>;
       body: string | ReadableStream<Uint8Array>;

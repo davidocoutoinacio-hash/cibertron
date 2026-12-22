@@ -18,13 +18,15 @@ const allowed: Record<string, string[]> = {
   // IA embutida não depende do escudo HTTP
   ai: ['core/events.ts', 'core/network.ts'],
   // o motor orquestra as peças, mas não conhece adaptadores nem a IA embutida
-  core: ['detectors', 'deception', 'shared'],
+  core: ['detectors', 'deception', 'shared', 'policy'],
+  // termos para robôs: texto e formatos, nada do escudo
+  policy: [],
   adapters: ['core'],
   // varredura de credenciais: ferramenta de desenvolvimento, independente do escudo
   scanner: [],
   'cli.ts': ['core'],
   'secrets-cli.ts': ['scanner'],
-  'index.ts': ['core', 'adapters', 'detectors', 'deception', 'shared', 'ai'],
+  'index.ts': ['core', 'adapters', 'detectors', 'deception', 'shared', 'ai', 'policy'],
 };
 
 function files(dir: string): string[] {

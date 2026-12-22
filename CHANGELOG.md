@@ -7,6 +7,8 @@
 - A API pública não mudou: tudo que `cibertron` exportava continua exportado.
 
 ### Novo
+- Opção `policy` e `createPolicy`: termos para robôs e agentes de IA que proíbem exploração, raspagem, automação indevida e treino de modelos. O escudo serve `robots.txt` (bloqueio por finalidade, armadilhas incluídas), `ai.txt`, `llms.txt`, `/.well-known/tdmrep.json`, `/.well-known/security.txt` e `/ai-terms.{txt,html}`, e acrescenta `TDM-Reservation`, `X-Robots-Tag` e `Link` às respostas. Buscadores continuam liberados.
+- Decisão `action: 'serve'` para os arquivos dos termos.
 - `cibertron-secrets` (e `cibertron/scanner`): procura 266 formatos de credencial fora do `.env` no código atual e, com `--history`, em todo o histórico do git (todas as branches, tags, remotos, reflog e mensagens de commit; `--fetch-prs` inclui PRs do GitHub e MRs do GitLab). Confere `.env` fora do `.gitignore`, commitado no passado ou sem `.dockerignore`.
 - Entradas `cibertron/redis` (estado compartilhado) e `cibertron/ai` (proteção da IA embutida, sem o escudo HTTP).
 - `createMaze` exportado.

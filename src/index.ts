@@ -16,6 +16,9 @@ export * from './deception/honeytokens.ts';
 export * from './deception/maze.ts';
 export * from './deception/challenge.ts';
 
+// Termos para robôs e agentes de IA (robots.txt, ai.txt, llms.txt, tdmrep.json, security.txt)
+export * from './policy/index.ts';
+
 // Estado compartilhado entre instâncias (também em `cibertron/redis`)
 export * from './shared/index.ts';
 

@@ -5,6 +5,7 @@ import { createIdEnumerationDetector, routeTemplate } from '../detectors/exploit
 import { fingerprint } from '../detectors/fingerprint.ts';
 import { hasAttackPayload, isBenignPath, isStaticAsset, normalizePath } from '../detectors/scan.ts';
 import { createVolumeDetector } from '../detectors/volume.ts';
+import { createPolicy, type PolicyFile } from '../policy/policy.ts';
 import { createReplicator, type Replicator } from '../shared/replicator.ts';
 import { createActors, type Quarantine } from './actors.ts';
 import { boundedInsert, createEventGate, DAY, type EngineContext } from './context.ts';
@@ -101,6 +102,19 @@ export function createShieldEngine(options: ShieldOptions = {}) {
     });
   const decoySet = new Set([...DEFAULT_DECOYS, ...decoys].map((d) => normalizePath(d).path));
   const handleTokens = createTokenHandler(ctx, actors);
+
+  // ---- termos para robôs e agentes de IA (servidos iguais para todos, antes de qualquer decisão)
+  const policy = options.policy && createPolicy({ now, ...options.policy });
+  const trapRoots = deception ? [...new Set([deception.trapPrefix, ...deception.mazeRoots])] : [];
+  let policyFiles: { at: number; byPath: Map<string, PolicyFile> } | undefined;
+  function policyFile(path: string): PolicyFile | undefined {
+    if (!policy) return undefined;
+    // regenerado uma vez por dia (data de atualização e validade do security.txt)
+    if (!policyFiles || now() - policyFiles.at > DAY) {
+      policyFiles = { at: now(), byPath: new Map(policy.files(trapRoots).map((f) => [f.path, f])) };
+    }
+    return policyFiles.byPath.get(path);
+  }
   const announcedAuthenticatedScan = new Set<string>();
   const windows = new Map<string, { start: number; hits: number }>();
 
@@ -124,6 +138,14 @@ export function createShieldEngine(options: ShieldOptions = {}) {
   /** Decide o que fazer com a requisição ANTES da aplicação. */
   function before(meta: RequestMeta): Decision {
     const key = networkKey(meta.ip);
+    const served = (meta.method === 'GET' || meta.method === 'HEAD') ? policyFile(meta.url.split('?')[0]!) : undefined;
+    if (served) {
+      // o mesmo arquivo para todos (quarentena inclusa): comparar de vários IPs não revela nada
+      return {
+        action: 'serve', status: 200, body: meta.method === 'HEAD' ? '' : served.body, client: info(key),
+        headers: { 'content-type': served.contentType, 'cache-control': 'public, max-age=3600', ...policy!.headers() },
+      };
+    }
     if (isAllowed(meta.ip)) return { action: 'allow', client: info(key) };
     const t = now();
     const enforce = (d: Decision): Decision => (mode === 'monitor' ? { action: 'allow', client: d.client } : d);
@@ -376,8 +398,15 @@ export function createShieldEngine(options: ShieldOptions = {}) {
     /** Visão dos clientes mais perigosos, para painel ou investigação. */
     report: (limit = 50) => buildReport(profiles, actors, detector, responder.mazeOf, now(), limit),
     status,
-    /** Linhas para acrescentar ao seu robots.txt. */
-    robotsTxt: () => deception?.robotsTxt() ?? '',
+    /**
+     * Com `policy`: o robots.txt completo (termos, robôs bloqueados por finalidade e armadilhas).
+     * Sem: só as linhas das armadilhas, para acrescentar ao seu robots.txt.
+     */
+    robotsTxt: () => policy?.robotsTxt(trapRoots) ?? deception?.robotsTxt() ?? '',
+    /** Cabeçalhos dos termos para as respostas da aplicação (vazio sem `policy`). Os adaptadores já aplicam. */
+    policyHeaders: () => policy?.headers() ?? {},
+    /** Meta tags dos termos para o <head> das suas páginas (vazio sem `policy`). */
+    policyMetaTags: () => policy?.metaTags().join('\n') ?? '',
     /** HTML invisível com armadilhas. A página que o contém não pode ir para cache compartilhado. */
     trapHtml: (meta: RequestMeta, origin?: string) =>
       deception ? deception.trapHtml(networkKey(meta.ip), origin) : '',
