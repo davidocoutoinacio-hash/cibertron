@@ -445,11 +445,14 @@ add('Sem prefixo conhecido', [
   {
     // além da lista: senha, segredo ou token escritos direto no código
     ids: [0], name: 'Segredo atribuído direto no código', severity: 'media', group: 2, generic: true,
-    // documentação é cheia de senhas de exemplo; as regras com formato próprio continuam valendo nela
-    skipFiles: /\.(?:md|mdx|markdown|rst|adoc|txt)$/i,
+    // documentação é cheia de senhas de exemplo, e arquivos de lock são gerados por ferramenta
+    // (`"cibertron-secrets": "dist/secrets-cli.js"`); as regras com formato próprio continuam valendo
+    skipFiles: /\.(?:md|mdx|markdown|rst|adoc|txt)$|(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lock|composer\.lock|Gemfile\.lock|Cargo\.lock|poetry\.lock|Pipfile\.lock|go\.sum)$/i,
     pattern: /(?<![A-Za-z0-9])((?:[A-Za-z0-9]+[_-])*(?:password|passwd|pwd|senha|secret|segredo|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?token|credential)s?)["']?\s*(?:=|:|=>)\s*["'`]([^"'`\s]{6,})["'`]/gi,
     validate: (v) => {
       if (isReference(v) || /^[./#@]|^https?:|^[a-z]+(?:[A-Z][a-z]+)*$|^[A-Z_]+$|^[a-z-]+$|^[a-z_]+$/.test(v)) return false;
+      // caminho de arquivo (`dist/secrets-cli.js`, `certs/server.key`): aponta para o segredo, não é ele
+      if (/^[\w.-]+(?:\/[\w.-]+)*\.(?:m?[jt]sx?|cjs|json|ya?ml|toml|ini|env|sh|py|rb|go|rs|php|java|kt|pem|key|crt|cer|p12|pfx|jks|txt|md|html?|css)$/i.test(v)) return false;
       // senha pode ser fraca (é o problema), mas precisa ter cara de senha: dígito ou símbolo
       return /[\d!@#$%^&*?_+=~-]/.test(v) && entropy(v) >= 2.5;
     },

@@ -222,6 +222,10 @@ test('não acusa exemplos, leitura do ambiente nem texto comum', () => {
     "const options = new URL('http://abc:xyz@example.com');",
     'new Redis("redis://:authpassword@127.0.0.1:6380/4");',
     'url: "redis://alice:foobared@awesome.redis.server:6380",',
+    // nome de comando ou de campo com "secret"/"key" apontando para um arquivo (achado no package-lock de quem instala)
+    '"cibertron-secrets": "dist/secrets-cli.js"',
+    'private_key: "certs/server.key"',
+    'const secretsFile = "config/secrets.prod.yaml";',
   ];
   for (const line of clean) assert.deepEqual(scanText(line).map((f) => f.name), [], line);
 });
@@ -264,4 +268,8 @@ test('documentação: a regra genérica de senha não vale, as de formato própr
   assert.equal(scanText(line, 'src/db.ts').length, 1);
   assert.equal(scanText(line, 'README.md').length, 0);
   assert.equal(scanText(`chave: ${SAMPLES[45]!()}`, 'README.md')[0]?.ids[0], 45);
+  // arquivo de lock: idem (gerado por ferramenta), mas um token de formato próprio ainda é pego
+  assert.equal(scanText(line, 'package-lock.json').length, 0);
+  assert.equal(scanText(line, 'web/yarn.lock').length, 0);
+  assert.equal(scanText(`"resolved": "${SAMPLES[45]!()}"`, 'package-lock.json')[0]?.ids[0], 45);
 });
