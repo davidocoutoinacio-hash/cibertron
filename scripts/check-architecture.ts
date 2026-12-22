@@ -19,6 +19,8 @@ const allowed: Record<string, string[]> = {
   ai: ['core/events.ts', 'core/network.ts'],
   // o motor orquestra as peças, mas não conhece adaptadores nem a IA embutida
   core: ['detectors', 'deception', 'shared', 'policy'],
+  // alertas para SIEM: recebem eventos, não conhecem o motor
+  alerts: ['core/events.ts', 'core/network.ts'],
   // termos para robôs: texto e formatos, nada do escudo
   policy: [],
   adapters: ['core'],
@@ -26,7 +28,7 @@ const allowed: Record<string, string[]> = {
   scanner: [],
   'cli.ts': ['core'],
   'secrets-cli.ts': ['scanner'],
-  'index.ts': ['core', 'adapters', 'detectors', 'deception', 'shared', 'ai', 'policy'],
+  'index.ts': ['core', 'adapters', 'detectors', 'deception', 'shared', 'ai', 'policy', 'alerts'],
 };
 
 function files(dir: string): string[] {

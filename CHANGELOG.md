@@ -6,6 +6,10 @@
 - Código reorganizado em camadas: `core/`, `adapters/`, `detectors/`, `deception/`, `shared/`, `ai/`. O motor (antes 1.172 linhas num arquivo) agora só orquestra; atores e quarentenas, postura, pontuação, mapa do site, respostas, iscas, sincronização e relatório viraram módulos próprios. `shared` foi dividido em protocolo, envelope cifrado, replicador, adaptador Redis e hub em memória.
 - A API pública não mudou: tudo que `cibertron` exportava continua exportado.
 
+### Alertas para SIEM
+
+- `cibertron/alerts`: `createAlerts` com três destinos, `jsonLinesSink`, `webhookSink` (lotes, novas tentativas, assinatura HMAC conferida por `verifyWebhookSignature`, formato Slack) e `syslogSink` (RFC 5424 por UDP, TCP com contagem de bytes e TLS), em JSON ou CEF. Cada evento ganha uma severidade (`EVENT_SEVERITY`) e os IPs podem sair truncados ou como HMAC (`ip: 'truncate' | 'hash'`). `onEvent` só enfileira, com fila limitada, e um destino com defeito não afeta os outros nem o escudo.
+
 ### Segurança
 - ReDoS: 22 expressões regulares podiam ser forçadas a custo quadrático. As graves: o User-Agent (`Version/` seguido de 16 KB de dígitos gastava ~0,9 s por requisição) e a saída de modelo na IA embutida (`\r` e `\u2028` reiniciavam a busca). Também a análise de logs e várias regras do scanner (um arquivo montado travava o CI). Corrigidas para custo linear ou limitado; `scanText` não recorta mais a linha a cada candidato e para em 1.000 achados por arquivo.
 - `npm run check:redos` (também no CI): confere todas as expressões regulares com o recheck e mede o pior caso no tamanho que o atacante controla em cada camada.

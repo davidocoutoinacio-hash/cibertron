@@ -38,4 +38,4 @@ jobs:
         run: npm run check:redos
       - run: npm run build
       - name: Entradas do pacote
-        run: node --input-type=module -e "for (const s of ['cibertron','cibertron/redis','cibertron/ai','cibertron/scanner']) await import(s)"
+        run: node --input-type=module -e "for (const s of ['cibertron','cibertron/redis','cibertron/ai','cibertron/alerts','cibertron/scanner']) await import(s)"

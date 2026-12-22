@@ -21,12 +21,12 @@ Agentes de IA tornaram barato varrer e explorar sistemas: o que levava dias de t
 **Premissa:** "detectar IA" pelo tráfego é pouco confiável, porque qualquer cabeçalho pode ser falsificado. Por isso a biblioteca aposta no que não depende de o atacante se declarar: **comportamento** (varredura de caminhos) e **engano** (iscas e armadilhas que só um atacante usaria). Quem cai numa isca se denuncia sem margem para falso positivo.
 
 > [!IMPORTANT]
-> **Status: experimental (0.x).** Coberto por 143 testes automatizados, testes de mutação e um teste com Redis real, mas ainda **não validado em produção de terceiros**. Comece com `mode: 'monitor'` (registra tudo e não bloqueia nada), observe os eventos por alguns dias e só então ligue o modo `enforce`.
+> **Status: experimental (0.x).** Coberto por 155 testes automatizados, testes de mutação e um teste com Redis real, mas ainda **não validado em produção de terceiros**. Comece com `mode: 'monitor'` (registra tudo e não bloqueia nada), observe os eventos por alguns dias e só então ligue o modo `enforce`.
 
 > [!NOTE]
 > **Só defesa.** Tudo acontece dentro do seu próprio sistema. Não há contra-ataque, não há código de exploração, e o IP registrado é o último salto (o que chega ao seu servidor), tratado como dado pessoal (LGPD).
 
-**Sumário:** [O que faz](#o-que-faz) · [Instalação rápida](#instalação-rápida) · [Colocando em produção](#colocando-em-produção) · [Neutralização](#como-a-neutralização-funciona) · [Atacante adaptativo](#atacante-adaptativo) · [Labirinto](#labirinto) · [Atacante cuidadoso](#atacante-cuidadoso) · [Buscadores verificados](#buscadores-verificados) · [Várias instâncias (Redis)](#várias-instâncias-redis) · [Rastreamento](#rastreamento-o-que-dá-e-o-que-não-dá) · [Detecção de varredura](#detecção-de-varredura) · [Logs antigos](#analisar-logs-antigos) · [IA embutida](#ia-embutida-no-seu-produto) · [Termos para IA](#termos-para-robôs-e-agentes-de-ia) · [Credenciais no código](#credenciais-no-código-e-no-histórico-do-git) · [Referência](#referência) · [Eventos](#eventos) · [Limites](#limites-conhecidos) · [Arquitetura](#arquitetura)
+**Sumário:** [O que faz](#o-que-faz) · [Instalação rápida](#instalação-rápida) · [Colocando em produção](#colocando-em-produção) · [Alertas para SIEM](#alertas-para-siem) · [Neutralização](#como-a-neutralização-funciona) · [Atacante adaptativo](#atacante-adaptativo) · [Labirinto](#labirinto) · [Atacante cuidadoso](#atacante-cuidadoso) · [Buscadores verificados](#buscadores-verificados) · [Várias instâncias (Redis)](#várias-instâncias-redis) · [Rastreamento](#rastreamento-o-que-dá-e-o-que-não-dá) · [Detecção de varredura](#detecção-de-varredura) · [Logs antigos](#analisar-logs-antigos) · [IA embutida](#ia-embutida-no-seu-produto) · [Termos para IA](#termos-para-robôs-e-agentes-de-ia) · [Credenciais no código](#credenciais-no-código-e-no-histórico-do-git) · [Referência](#referência) · [Eventos](#eventos) · [Limites](#limites-conhecidos) · [Arquitetura](#arquitetura)
 
 ## O que faz
 
@@ -43,6 +43,7 @@ Agentes de IA tornaram barato varrer e explorar sistemas: o que levava dias de t
 | **Várias instâncias** | Estado compartilhado por Redis, cifrado e autenticado | Pega na mesma tentativa que uma instância só |
 | **Proteger a IA embutida** | Firewall de ferramentas, SSRF, vazamento por markdown, segredos, canário | Veja "IA embutida" abaixo |
 | **Termos para IA** | `robots.txt`, `ai.txt`, `llms.txt`, `tdmrep.json`, `security.txt`, página de termos e cabeçalhos proíbem exploração, raspagem, automação indevida e treino de IA | Só quem respeita regras obedece. Vale como registro de que o acesso não foi autorizado |
+| **Alertas para SIEM** | JSON por linha, webhook assinado (Slack e compatíveis) e syslog UDP/TCP/TLS em JSON ou CEF, com severidade e IP pseudonimizável | Não atrasa a requisição; fila limitada |
 | **Credenciais no código** | `cibertron-secrets`: 266 formatos de chave, token, senha e chave privada fora do `.env`, no código atual e em todo o histórico do git (commits, branches, tags, PRs, reflog) | Formatos com prefixo: forte. Sem prefixo: depende do nome da variável |
 
 ## Instalação rápida
@@ -69,7 +70,7 @@ const shield = createHttpShield({
   clientIp: clientIpBehindProxy(1),        // OBRIGATÓRIO atrás de proxy/CDN/load balancer
   authenticated: (req) => sessaoValida(req), // usuário logado nunca cai no mundo falso por heurística
   tlsFingerprint: (req) => req.headers['cf-ja4'] as string | undefined, // se a sua CDN fornece JA4
-  onEvent: (e) => logger.warn(e),          // mande para o seu SIEM / log
+  onEvent: (e) => logger.warn(e),          // ou alerts.onEvent (veja Alertas para SIEM)
 });
 
 const app = express();
@@ -121,11 +122,51 @@ No middleware do Next.js o status final não é visível, então a detecção de
 3. **Informe `authenticated` e `identity`** para usuários logados nunca verem o mundo falso e para as detecções de exploração e volume serem por conta.
 4. **Comece com `mode: 'monitor'`** por alguns dias. Ele calcula e registra tudo, mas nunca bloqueia. Revise os eventos e então passe a `'enforce'`.
 5. **Coloque `allowIps`** para o seu pentest autorizado e o seu monitoramento (uptime, health checks).
-6. **Mande os eventos (`onEvent`) para o seu log ou SIEM** e alerte pelo menos `threat.quarantine`, `honeytoken.used`, `threat.volume`, `threat.id-enumeration` e `shared.insecure`.
+6. **Mande os eventos para o seu log ou SIEM** com `cibertron/alerts` (veja [Alertas para SIEM](#alertas-para-siem)) e alerte pelo menos os de severidade `critical` e `high`.
 7. **Insira `trapHtml`** nas páginas com `Cache-Control: private, no-store` e acrescente `robotsTxt()` ao seu `robots.txt`.
 8. **Com mais de uma instância**, configure o Redis compartilhado (veja [Várias instâncias](#várias-instâncias-redis)) com `requireSecure: true`.
 9. **Defina a retenção** dos eventos (contêm IPs, que são dado pessoal pela LGPD).
 10. **Rode `npx cibertron-secrets . --history --fetch-prs`** no projeto e troque toda credencial que aparecer. Depois, deixe `cibertron-secrets` no CI e no pre-commit (veja [Credenciais no código](#credenciais-no-código-e-no-histórico-do-git)).
+
+## Alertas para SIEM
+
+`cibertron/alerts` leva os eventos do escudo ao seu SIEM ou canal de alerta sem dependência nova. São três destinos: uma linha JSON por alerta (stdout ou arquivo, que Vector, Fluent Bit, Filebeat e Loki leem), webhook assinado e syslog por UDP, TCP ou TLS, em JSON ou CEF (Splunk, QRadar, Sentinel, Elastic, Wazuh, Graylog).
+
+```ts
+import { clientIpBehindProxy, createHttpShield } from 'cibertron';
+import { createAlerts, jsonLinesSink, syslogSink, webhookSink } from 'cibertron/alerts';
+
+const alerts = createAlerts({
+  sinks: [
+    syslogSink({ host: 'siem.interno', protocol: 'tls', body: 'cef', tls: { ca: process.env.SIEM_CA } }),
+    webhookSink({ url: process.env.ALERT_WEBHOOK!, format: 'slack' }),
+    jsonLinesSink(), // stdout
+  ],
+  minSeverity: 'medium',
+});
+const shield = createHttpShield({ secret: process.env.SHIELD_SECRET, clientIp: clientIpBehindProxy(1), onEvent: alerts.onEvent });
+process.on('SIGTERM', async () => { await alerts.close(); process.exit(0); });
+```
+
+Cada evento ganha uma severidade (`critical`, `high`, `medium`, `low`, `info`; de 0 a 10 no CEF). Crítico é o que prova ataque: `honeytoken.used`, `threat.quarantine`, `ai.agent-confirmed`, `shared.insecure`. A tabela completa fica em `EVENT_SEVERITY`, e `severity: { 'http.rate-limit': 'high' }` muda a de um tipo. O padrão `minSeverity: 'low'` deixa de fora só o informativo (`bot.verified`, `tool.allowed`).
+
+| Opção do webhook | Padrão | |
+| --- | --- | --- |
+| `format` | `json` | `{ "alerts": [...] }`; `slack` manda `{ "text" }` (Slack, Mattermost, Rocket.Chat); `body` monta o corpo de outro serviço |
+| `secret` | — | Assina cada envio: `x-cibertron-signature: sha256=HMAC(segredo, "<timestamp>.<corpo>")`. Quem recebe confere com `verifyWebhookSignature(corpo, headers, segredo)`, que recusa envios com mais de 5 min |
+| `batchSize` / `flushMs` | 50 / 2 s | Junta alertas num envio |
+| `retries` | 3 | Em falha de rede, 429 e 5xx (com espera crescente, respeitando `Retry-After`); 4xx não se repete |
+| `maxQueue` | 1000 | Fila cheia descarta o mais antigo |
+
+**Garantias:**
+
+- **Não atrasa a requisição.** `onEvent` só converte e enfileira. Um SIEM lento ou fora do ar enche a fila, que tem limite, e o excedente é descartado e contado em `alerts.stats()`.
+- **Um destino com defeito não afeta os outros**, e nenhum erro chega ao escudo. `onError(destino, erro)` informa as falhas sem mostrar a URL nem segredos.
+- **O atacante não forja alertas.** Caminho e User-Agent vêm dele. O CEF escapa `|`, `=`, `\` e quebras de linha; o syslog usa contagem de bytes no TCP (uma quebra de linha não divide a mensagem); o texto do Slack escapa `<`, `>` e `&`, o que bloqueia `<!channel>`, menções e links falsos.
+- **Sem texto aberto pela rede:** o webhook exige https (http só para `localhost` ou com `allowHttp`) e não segue redirecionamento. O syslog por TLS sempre verifica o certificado do servidor, mesmo que se passe `rejectUnauthorized: false`.
+- **IPs:** `ip: 'truncate'` manda só a rede (/24 no IPv4, /48 no IPv6). `ip: 'hash'` com `ipKey` (16+ caracteres) troca cada IP por um código HMAC: o mesmo IP gera sempre o mesmo código, então o SIEM ainda correlaciona, mas quem lê o alerta não descobre o IP sem a chave. Use quando o SIEM ou o canal for de terceiros (LGPD). O padrão `full` manda o IP como chegou, que é o que o SIEM precisa para bloquear.
+
+O syslog por UDP perde mensagens em silêncio se ninguém escuta. Fora da máquina, use TCP ou, melhor, TLS. Nos dois, os alertas esperam numa fila enquanto o servidor está fora e a conexão volta sozinha. A entrega é "no máximo uma vez": o que já estava no socket quando a conexão caiu se perde.
 
 ## Como a neutralização funciona
 
@@ -780,7 +821,7 @@ Nenhum ciclo é permitido. O motor recebe relógio, armazenamento e eventos por 
 ```sh
 npm install
 npm run check     # tipos + lint + arquitetura + testes + cibertron-secrets no próprio repositório (o mesmo que o CI roda)
-npm test          # 143 testes: 18 de credenciais (9 de formatos, 9 com repositórios git reais), 9 de termos, 9 de buscadores, 6 de ReDoS, 12 labirinto, 13 adaptativo,
+npm test          # 155 testes: 12 de alertas, 18 de credenciais (9 de formatos, 9 com repositórios git reais), 9 de termos, 9 de buscadores, 6 de ReDoS, 12 labirinto, 13 adaptativo,
                   # 13 cuidadoso, 5 volume, 15 multi-instância, 1 com Redis real
                   # (o de Redis real sobe um redis-server temporário com senha e ACL; é pulado se não houver)
 npm run check:redos  # todas as expressões regulares contra ReDoS (recheck + medição; ~2 min, também no CI)

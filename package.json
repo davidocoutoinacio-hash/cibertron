@@ -26,6 +26,10 @@
       "types": "./dist/ai/index.d.ts",
       "default": "./dist/ai/index.js"
     },
+    "./alerts": {
+      "types": "./dist/alerts/index.d.ts",
+      "default": "./dist/alerts/index.js"
+    },
     "./scanner": {
       "types": "./dist/scanner/index.d.ts",
       "default": "./dist/scanner/index.js"

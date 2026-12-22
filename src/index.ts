@@ -20,6 +20,9 @@ export * from './deception/challenge.ts';
 // Termos para robôs e agentes de IA (robots.txt, ai.txt, llms.txt, tdmrep.json, security.txt)
 export * from './policy/index.ts';
 
+// Alertas para SIEM: JSON por linha, webhook e syslog (também em `cibertron/alerts`)
+export * from './alerts/index.ts';
+
 // Estado compartilhado entre instâncias (também em `cibertron/redis`)
 export * from './shared/index.ts';
 
