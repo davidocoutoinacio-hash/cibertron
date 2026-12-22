@@ -10,6 +10,10 @@
   <sub>Node 22.18+ · TypeScript · zero dependências em produção · Express, Next.js, Hono, Bun, Deno, Workers · Apache-2.0</sub>
 </p>
 
+<p align="center">
+  <a href="https://github.com/davidocoutoinacio-hash/cibertron/actions/workflows/ci.yml"><img src="https://github.com/davidocoutoinacio-hash/cibertron/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
 ---
 
 Agentes de IA tornaram barato varrer e explorar sistemas: o que levava dias de trabalho de uma pessoa, um agente faz em minutos, sem cansar, de muitos IPs. O cibertron entra na frente da sua aplicação e responde a isso dentro do **seu** sistema: detecta, rastreia, engana e neutraliza quem explora, e protege a IA que você embute no seu produto.
@@ -46,7 +50,7 @@ Agentes de IA tornaram barato varrer e explorar sistemas: o que levava dias de t
 Ainda não está no npm. Instale direto do GitHub (o pacote se compila na instalação):
 
 ```sh
-npm install github:<usuario>/cibertron
+npm install github:davidocoutoinacio-hash/cibertron
 ```
 
 > [!WARNING]
