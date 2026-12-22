@@ -4,7 +4,7 @@ Escudo plugável para aplicações web contra agentes de IA ofensivos. Detecta, 
 
 **Premissa:** "detectar IA" pelo tráfego é pouco confiável, porque qualquer cabeçalho pode ser falsificado. Por isso a biblioteca aposta no que não depende de o atacante se declarar: **comportamento** (varredura de caminhos) e **engano** (iscas e armadilhas que só um atacante usaria). Quem cai numa isca se denuncia sem margem para falso positivo.
 
-**Sumário:** [O que faz](#o-que-faz) · [Instalação rápida](#instalação-rápida) · [Colocando em produção](#colocando-em-produção) · [Neutralização](#como-a-neutralização-funciona) · [Atacante adaptativo](#atacante-adaptativo) · [Labirinto](#labirinto) · [Atacante cuidadoso](#atacante-cuidadoso) · [Várias instâncias (Redis)](#várias-instâncias-redis) · [Rastreamento](#rastreamento-o-que-dá-e-o-que-não-dá) · [Detecção de varredura](#detecção-de-varredura) · [Logs antigos](#analisar-logs-antigos) · [IA embutida](#ia-embutida-no-seu-produto) · [Termos para IA](#termos-para-robôs-e-agentes-de-ia) · [Credenciais no código](#credenciais-no-código-e-no-histórico-do-git) · [Referência](#referência) · [Eventos](#eventos) · [Limites](#limites-conhecidos) · [Arquitetura](#arquitetura)
+**Sumário:** [O que faz](#o-que-faz) · [Instalação rápida](#instalação-rápida) · [Colocando em produção](#colocando-em-produção) · [Neutralização](#como-a-neutralização-funciona) · [Atacante adaptativo](#atacante-adaptativo) · [Labirinto](#labirinto) · [Atacante cuidadoso](#atacante-cuidadoso) · [Buscadores verificados](#buscadores-verificados) · [Várias instâncias (Redis)](#várias-instâncias-redis) · [Rastreamento](#rastreamento-o-que-dá-e-o-que-não-dá) · [Detecção de varredura](#detecção-de-varredura) · [Logs antigos](#analisar-logs-antigos) · [IA embutida](#ia-embutida-no-seu-produto) · [Termos para IA](#termos-para-robôs-e-agentes-de-ia) · [Credenciais no código](#credenciais-no-código-e-no-histórico-do-git) · [Referência](#referência) · [Eventos](#eventos) · [Limites](#limites-conhecidos) · [Arquitetura](#arquitetura)
 
 ## O que faz
 
@@ -238,6 +238,46 @@ Medir quanto cada conta transfere ajuda a achar vazamento (alguém extraindo a b
 - O mundo falso responde a requisições não-GET (ex.: POST de login) com o 404 real do site, o que um atacante cuidadoso pode notar.
 - Se a página 404 do seu site repete o caminho pedido, a versão capturada repete o caminho de outra requisição.
 
+## Buscadores verificados
+
+Ligado por padrão. Resolve dois problemas opostos:
+
+- **O Googlebot verdadeiro sofria com as defesas.** Ele visita muitos links antigos que dão 404, não resolve prova de trabalho e passa do limite de taxa. Sem verificação, podia cair em quarentena e indexar o mundo falso, o que derruba o seu SEO.
+- **O User-Agent é texto que o cliente escolhe.** Qualquer um manda `Googlebot` e tenta passar por buscador.
+
+O escudo confere pelo método que Google e Bing documentam, o DNS reverso confirmado:
+
+1. IP → nome. O nome precisa terminar no domínio do buscador (`googlebot.com`, `search.msn.com`...).
+2. Nome → IPs. A lista precisa conter o IP original.
+
+O passo 2 é o que barra a fraude. Qualquer um configura o DNS reverso do próprio IP para `crawl-1.googlebot.com`, mas só o Google faz esse nome apontar para um IP.
+
+| Resultado | O que acontece |
+|---|---|
+| Confirmado | Tratado como `allowIps`: sem limite de taxa, prova de trabalho, pontuação nem mundo falso. Evento `bot.verified` |
+| Diz ser e não é | Ganha 8 pontos (suspeito; hostil a partir de 15) e nenhum privilégio. Poucos 404 depois já está em quarentena. Evento `bot.spoofed` |
+| DNS fora do ar ou lento | Cliente comum, sem privilégio e sem punição. Tenta de novo em 5 minutos |
+
+Vêm verificados Google, Bing, Apple, Yandex e Baidu. O domínio `googleusercontent.com` fica de fora de propósito: é onde rodam as máquinas dos clientes do Google Cloud.
+
+```js
+createHttpShield({
+  verifiedBots: {
+    // robôs que publicam faixas de IP em vez de DNS reverso (pegue as faixas atuais no site de cada um)
+    extra: [{ name: 'GPTBot', userAgent: /\bGPTBot\b/i, ranges: ['192.0.2.0/28'] }],
+    spoofedPoints: 8,
+  },
+});
+```
+
+`false` desliga, e aí nenhuma consulta de DNS é feita. `verifyBot` e `createBotVerifier` estão exportados para usar sem o escudo.
+
+**Limites:**
+- **A primeira requisição de cada IP passa como cliente comum**, enquanto o DNS responde (milissegundos). As seguintes usam o resultado, guardado por 24 horas.
+- **Cada instância verifica por conta própria.** O resultado não vai pelo Redis, porque é barato refazer e é mais seguro não confiar no que outra instância diz.
+- **No máximo 32 verificações ao mesmo tempo.** Numa enxurrada de Googlebots falsos de IPs diferentes, o excedente segue sem verificação, como cliente comum. Assim um atacante não transforma o seu servidor em gerador de consultas de DNS.
+- **`cibertron-logs` não verifica.** Consultar o DNS de milhares de IPs de logs antigos seria lento e surpreendente. No relatório de logs, o Googlebot pode aparecer como varredura.
+
 ## Várias instâncias (Redis)
 
 Atrás de um balanceador, cada instância vê só uma parte do ataque. Nos testes, um scanner que tenta caminhos sensíveis em rodízio por 3 instâncias **nunca é pego** em 12 tentativas sem estado compartilhado; com ele, é pego na 5ª, igual a uma instância só.
@@ -448,7 +488,7 @@ As empresas usam robôs diferentes para busca e para treino. Por isso dá para t
 | `scraping` | `false` | Ferramentas genéricas: Scrapy, python-requests, curl, Wget, HeadlessChrome... |
 | `aiAgents` | `'allow'` | Com `'block'`: agentes que leem a página para um usuário (ChatGPT-User, Claude-User, Perplexity...) |
 | `searchIndexing` | `true` | Com `false`: buscadores (Googlebot, Bingbot...). Raramente é o que você quer |
-| `allowedBots` | `[]` | Libera robôs específicos, mesmo que estejam numa lista |
+| `allowedBots` | `[]` | Libera robôs específicos no `robots.txt`, mesmo que estejam numa lista. Só muda o texto do arquivo: quem passa livre pelo escudo é decidido pela [verificação de buscadores](#buscadores-verificados) |
 | `disallow` | `[]` | Caminhos proibidos a todos. **O `robots.txt` é público**: não liste nele o que quer esconder |
 
 Outras opções: `language` (`'pt'`, `'en'` ou `'both'`, o padrão), `termsPath` (padrão `/ai-terms`) e `countermeasures` (padrão `true`, avisa que o site usa proteção ativa). As listas de robôs estão exportadas (`AI_TRAINING_AGENTS`, `SCRAPER_AGENTS`...) e mudam com o tempo.
@@ -555,6 +595,7 @@ Valem para `createHttpShield`, `createFetchShield` e `createShieldEngine`.
 | `quarantineMs` | 30 min | Duração da quarentena |
 | `perMinute` | 120 | Requisições por minuto por cliente antes de 429 (por instância) |
 | `allowIps` | `[]` | IPs ou CIDR nunca tratados (pentest autorizado, monitoramento) |
+| `verifiedBots` | ligado | Buscadores confirmados por DNS reverso passam livres; quem finge ser buscador ganha pontos. `extra`, `providers`, `spoofedPoints`; `false` desliga. Veja [Buscadores verificados](#buscadores-verificados) |
 | `aiAgents` | `'allow'` | `'block'` bloqueia agentes de IA declarados ou revelados |
 | `decoys` | `[]` | Caminhos isca extras, além dos padrão (`/.env`, `/.git/config`, `/wp-login.php`...) |
 | `deception` | ligado | Iscas e armadilhas; `false` desliga |
@@ -634,6 +675,7 @@ Valem para `createHttpShield`, `createFetchShield` e `createShieldEngine`.
 | Engano e rastreio | `honeytoken.used`, `actor.linked` | Isca usada (com quem a recebeu); IPs ligados ao mesmo ator |
 | | `maze.progress` | Atacante atingiu um marco no labirinto (páginas, MB, tokens estimados) |
 | IA | `ai.agent-declared`, `ai.agent-confirmed`, `ai.agent-token` | Agente que se declara; seguiu a instrução escondida; usou o token de agente |
+| Buscadores | `bot.verified`, `bot.spoofed` | Buscador confirmado por DNS reverso; diz ser buscador e não é (com o motivo) |
 | Prova de trabalho | `challenge.enabled`, `challenge.issued`, `challenge.solved`, `challenge.ip-changed` | Ligada; exigida; resolvida; passe usado de outro IP (IPs ligados) |
 | Estado compartilhado | `shared.error`, `shared.dropped`, `shared.invalid`, `shared.insecure` | Falha no Redis; fila cheia; registro que não decifra; conexão insegura |
 | Operação | `http.rate-limit`, `http.config-warning`, `tarpit.released`, `events.suppressed` | Limite de taxa; configuração suspeita (ex.: `clientIp`); tarpit encerrado; excesso de eventos resumido |
@@ -675,7 +717,7 @@ src/
     events.ts     emissão de eventos
     types.ts      tipos públicos (RequestMeta, ShieldOptions, Decision...)
   adapters/     http (Node/Express), fetch (Next.js, Hono, Bun, Deno, Workers)
-  detectors/    scan, fingerprint, anomaly, exploit (IDs), volume: cada um usável sozinho
+  detectors/    scan, fingerprint, anomaly, exploit (IDs), volume, bots (buscadores): cada um usável sozinho
   deception/    honeytokens, maze (labirinto), challenge (prova de trabalho)
   shared/       protocol, envelope (AES-256-GCM), replicator, redis, memory  → cibertron/redis
   ai/           prompt, tools, output, secrets, egress                       → cibertron/ai
@@ -688,7 +730,8 @@ Regras de dependência, conferidas por `npm run check:architecture` (também no 
 
 | Camada | Pode importar |
 | --- | --- |
-| `detectors/`, `deception/` | só `core/events.ts` |
+| `detectors/` | só `core/events.ts` e `core/network.ts` |
+| `deception/` | só `core/events.ts` |
 | `shared/` | nada do projeto |
 | `ai/` | só `core/events.ts` e `core/network.ts` (não depende do escudo HTTP) |
 | `policy/` | nada do projeto (só texto e formatos) |
@@ -703,7 +746,7 @@ Nenhum ciclo é permitido. O motor recebe relógio, armazenamento e eventos por 
 ```sh
 npm install
 npm run check     # tipos + lint + arquitetura + testes + cibertron-secrets no próprio repositório (o mesmo que o CI roda)
-npm test          # 127 testes: 17 de credenciais (9 de formatos, 8 com repositórios git reais), 9 de termos, 12 labirinto, 13 adaptativo,
+npm test          # 136 testes: 17 de credenciais (9 de formatos, 8 com repositórios git reais), 9 de termos, 9 de buscadores, 12 labirinto, 13 adaptativo,
                   # 13 cuidadoso, 5 volume, 15 multi-instância, 1 com Redis real
                   # (o de Redis real sobe um redis-server temporário com senha e ACL; é pulado se não houver)
 npm run coverage  # cobertura (hoje: 97% das linhas, 89% dos ramos)

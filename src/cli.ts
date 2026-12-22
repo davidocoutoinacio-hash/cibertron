@@ -28,7 +28,8 @@ export async function analyzeLogs(sources: NodeJS.ReadableStream[], limit = 30) 
   let clock = 0;
   const events: SecurityEvent[] = [];
   const engine = createShieldEngine({
-    deception: false, challenge: { mode: 'off' }, perMinute: Number.MAX_SAFE_INTEGER, now: () => clock,
+    // sem verificação de buscador: análise de logs antigos não deve consultar DNS de milhares de IPs
+    deception: false, challenge: { mode: 'off' }, perMinute: Number.MAX_SAFE_INTEGER, now: () => clock, verifiedBots: false,
     onEvent: (e) => events.push(e),
   });
   let lines = 0;

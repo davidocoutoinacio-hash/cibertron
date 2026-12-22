@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createDeception } from '../deception/honeytokens.ts';
 import { createAnomalyDetector } from '../detectors/anomaly.ts';
+import { createBotVerifier, SEARCH_BOT_PROVIDERS } from '../detectors/bots.ts';
 import { createIdEnumerationDetector, routeTemplate } from '../detectors/exploit.ts';
 import { fingerprint } from '../detectors/fingerprint.ts';
 import { hasAttackPayload, isBenignPath, isStaticAsset, normalizePath } from '../detectors/scan.ts';
@@ -72,6 +73,25 @@ export function createShieldEngine(options: ShieldOptions = {}) {
   const { detector } = scoring;
   const siteMap = createSiteMap(ctx, options.publicPaths);
   const isAllowed = createAllowList(allowIps);
+
+  // ---- buscadores verificados (DNS reverso confirmado, em segundo plano)
+  const botOptions = options.verifiedBots === false ? undefined : (options.verifiedBots ?? {});
+  const spoofedPoints = botOptions?.spoofedPoints ?? 8;
+  const bots = botOptions && createBotVerifier({
+    providers: [...(botOptions.providers ?? SEARCH_BOT_PROVIDERS), ...(botOptions.extra ?? [])],
+    resolver: botOptions.resolver, ttlMs: botOptions.ttlMs, maxPending: botOptions.maxPending,
+    timeoutMs: botOptions.timeoutMs, now,
+    onVerdict: (ip, v) => {
+      const client = networkKey(ip);
+      if (v.status === 'verified') fire('bot.verified', { client, bot: v.provider, host: v.host ?? '' });
+      if (v.status === 'spoofed') {
+        fire('bot.spoofed', { client, bot: v.provider, reason: v.reason ?? '' });
+        detector.signal(actor(client), 'spoofed-crawler', spoofedPoints, true);
+      }
+    },
+  });
+  /** Buscador confirmado: tratado como `allowIps`. Dispara a verificação se ainda não houver. */
+  const isVerifiedBot = (meta: RequestMeta) => bots?.check(meta.ip, meta.header('user-agent'))?.verdict?.status === 'verified';
 
   const anomaly = options.anomaly === false ? undefined : createAnomalyDetector({
     ...options.anomaly, now,
@@ -146,7 +166,7 @@ export function createShieldEngine(options: ShieldOptions = {}) {
         headers: { 'content-type': served.contentType, 'cache-control': 'public, max-age=3600', ...policy!.headers() },
       };
     }
-    if (isAllowed(meta.ip)) return { action: 'allow', client: info(key) };
+    if (isAllowed(meta.ip) || isVerifiedBot(meta)) return { action: 'allow', client: info(key) };
     const t = now();
     const enforce = (d: Decision): Decision => (mode === 'monitor' ? { action: 'allow', client: d.client } : d);
     const forced = forcedByOtherSite(meta);
@@ -294,7 +314,7 @@ export function createShieldEngine(options: ShieldOptions = {}) {
    * enviada e do corpo recebido, quando conhecidos (alimenta a detecção de volume anômalo).
    */
   function after(meta: RequestMeta, status: number, miss?: boolean, bytes?: { out?: number; in?: number }): void {
-    if (isAllowed(meta.ip)) return;
+    if (isAllowed(meta.ip) || isVerifiedBot(meta)) return;
     const key = networkKey(meta.ip);
     const forced = forcedByOtherSite(meta);
     const scoreKey = forced ? `${actor(key)}~x` : actor(key);
@@ -403,6 +423,8 @@ export function createShieldEngine(options: ShieldOptions = {}) {
      * Sem: só as linhas das armadilhas, para acrescentar ao seu robots.txt.
      */
     robotsTxt: () => policy?.robotsTxt(trapRoots) ?? deception?.robotsTxt() ?? '',
+    /** Espera as verificações de buscador em andamento (testes, desligamento). */
+    settleBotChecks: () => bots?.settled() ?? Promise.resolve(),
     /** Cabeçalhos dos termos para as respostas da aplicação (vazio sem `policy`). Os adaptadores já aplicam. */
     policyHeaders: () => policy?.headers() ?? {},
     /** Meta tags dos termos para o <head> das suas páginas (vazio sem `policy`). */

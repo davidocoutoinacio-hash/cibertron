@@ -8,6 +8,7 @@ import type { DeceptionOptions } from '../deception/honeytokens.ts';
 import type { ReplicatorOptions } from '../shared/replicator.ts';
 import type { SharedStore } from '../shared/protocol.ts';
 import type { PolicyOptions } from '../policy/policy.ts';
+import type { BotProvider, BotResolver } from '../detectors/bots.ts';
 
 /** Requisição em formato neutro: os adaptadores (Node, Fetch) convertem para isto. */
 export interface RequestMeta {
@@ -73,6 +74,24 @@ export interface ShieldOptions {
   aiAgents?: 'allow' | 'block';
   /** IPs ou redes (CIDR) nunca tratados, ex.: seu pentest autorizado e seu monitoramento. */
   allowIps?: readonly string[];
+  /**
+   * Verificação de buscadores por DNS reverso confirmado. Ligada por padrão. Quem diz ser
+   * Googlebot, Bingbot, Applebot, YandexBot ou Baiduspider e É mesmo passa sem limite de taxa,
+   * prova de trabalho, pontuação nem mundo falso (o Google nunca indexa as iscas). Quem diz ser
+   * e não é ganha `spoofedPoints` na pontuação. `false` desliga (não faz consulta de DNS).
+   */
+  verifiedBots?: false | {
+    /** Substitui a lista padrão (`SEARCH_BOT_PROVIDERS`). */
+    providers?: readonly BotProvider[];
+    /** Acrescenta à lista padrão, ex.: GPTBot com as faixas de IP que a OpenAI publica. */
+    extra?: readonly BotProvider[];
+    /** Pontos para quem finge ser buscador. Padrão 8 (suspeito; hostil a partir de 15). */
+    spoofedPoints?: number;
+    resolver?: BotResolver;
+    ttlMs?: number;
+    maxPending?: number;
+    timeoutMs?: number;
+  };
   tarpit?: { maxConcurrent?: number; durationMs?: number; intervalMs?: number };
   /** Aviso nas respostas de bloqueio. `false` remove. */
   notice?: string | false;

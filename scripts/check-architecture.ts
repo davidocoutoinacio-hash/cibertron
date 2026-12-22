@@ -11,7 +11,7 @@ const allowed: Record<string, string[]> = {
   'core/events.ts': [],
   'core/network.ts': [],
   // detectores e enganação são peças independentes: só eventos
-  detectors: ['core/events.ts'],
+  detectors: ['core/events.ts', 'core/network.ts'],
   deception: ['core/events.ts'],
   // replicação não conhece o motor; só o protocolo dela
   shared: [],

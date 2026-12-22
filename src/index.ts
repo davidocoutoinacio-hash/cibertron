@@ -10,6 +10,7 @@ export * from './detectors/fingerprint.ts';
 export * from './detectors/anomaly.ts';
 export * from './detectors/exploit.ts';
 export * from './detectors/volume.ts';
+export * from './detectors/bots.ts';
 
 // Enganação: iscas, labirinto, prova de trabalho
 export * from './deception/honeytokens.ts';
