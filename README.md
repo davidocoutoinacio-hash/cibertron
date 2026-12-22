@@ -7,7 +7,7 @@
 <p align="center">
   Detecta varredura · rastreia o atacante por iscas · prende em quarentena · gasta o tempo dele num labirinto
   <br>
-  <sub>Node 22.18+ · TypeScript · zero dependências em produção · Express, Next.js, Hono, Bun, Deno, Workers</sub>
+  <sub>Node 22.18+ · TypeScript · zero dependências em produção · Express, Next.js, Hono, Bun, Deno, Workers · Apache-2.0</sub>
 </p>
 
 ---
@@ -794,3 +794,7 @@ O escopo é defesa. Propostas de contra-ataque, de ação fora do sistema proteg
 ## Segurança
 
 Achou uma vulnerabilidade no cibertron? **Não abra uma issue pública.** Veja [SECURITY.md](SECURITY.md).
+
+## Licença
+
+[Apache-2.0](LICENSE). Pode usar, modificar e distribuir, inclusive em produto comercial, mantendo o aviso de licença. A licença inclui concessão de patentes e não dá garantia: o software é fornecido "como está".

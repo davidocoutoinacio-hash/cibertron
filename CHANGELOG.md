@@ -13,6 +13,7 @@
 - `cibertron-secrets` acusava o `package-lock.json` de todo projeto que instala o cibertron (`"cibertron-secrets": "dist/secrets-cli.js"`). A regra genérica agora ignora valores que são caminho de arquivo e arquivos de lock; as regras de formato próprio continuam valendo neles.
 
 ### Novo
+- Licença Apache-2.0.
 - Buscadores verificados (`verifiedBots`, ligado por padrão): Googlebot, Bingbot, Applebot, YandexBot e Baiduspider confirmados por DNS reverso passam sem limite de taxa, prova de trabalho, pontuação nem mundo falso. Quem finge ser buscador ganha pontos (`bot.spoofed`). `verifyBot` e `createBotVerifier` exportados.
 - Opção `policy` e `createPolicy`: termos para robôs e agentes de IA que proíbem exploração, raspagem, automação indevida e treino de modelos. O escudo serve `robots.txt` (bloqueio por finalidade, armadilhas incluídas), `ai.txt`, `llms.txt`, `/.well-known/tdmrep.json`, `/.well-known/security.txt` e `/ai-terms.{txt,html}`, e acrescenta `TDM-Reservation`, `X-Robots-Tag` e `Link` às respostas. Buscadores continuam liberados.
 - Decisão `action: 'serve'` para os arquivos dos termos.
