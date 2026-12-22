@@ -1,6 +1,6 @@
 {
   "name": "cibertron",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Escudo plugável para aplicações web contra agentes de IA ofensivos: detecção, rastreamento por iscas, quarentena e proteção da IA embutida",
   "license": "Apache-2.0",
   "repository": {
