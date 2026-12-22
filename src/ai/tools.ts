@@ -1,5 +1,6 @@
-import { emit, type EventSink } from './events.ts';
+import { emit, type EventSink } from '../core/events.ts';
 
+// biome-ignore lint/suspicious/noExplicitAny: padrão permissivo; cada ferramenta tipa os próprios argumentos
 export interface ToolSpec<A = any, R = unknown> {
   /** Valide e devolva os argumentos; lance erro para rejeitar. Obrigatório. */
   parse(args: unknown): A;

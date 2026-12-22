@@ -1,4 +1,4 @@
-import { createShieldEngine, type RequestMeta, type ShieldOptions } from './engine.ts';
+import { createShieldEngine, type RequestMeta, type ShieldOptions } from '../core/engine.ts';
 
 export interface FetchShieldOptions extends ShieldOptions {
   /**

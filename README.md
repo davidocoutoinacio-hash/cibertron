@@ -4,7 +4,7 @@ Escudo plugável para aplicações web contra agentes de IA ofensivos. Detecta, 
 
 **Premissa:** "detectar IA" pelo tráfego é pouco confiável, porque qualquer cabeçalho pode ser falsificado. Por isso a biblioteca aposta no que não depende de o atacante se declarar: **comportamento** (varredura de caminhos) e **engano** (iscas e armadilhas que só um atacante usaria). Quem cai numa isca se denuncia sem margem para falso positivo.
 
-**Sumário:** [O que faz](#o-que-faz) · [Instalação rápida](#instalação-rápida) · [Colocando em produção](#colocando-em-produção) · [Neutralização](#como-a-neutralização-funciona) · [Atacante adaptativo](#atacante-adaptativo) · [Labirinto](#labirinto) · [Atacante cuidadoso](#atacante-cuidadoso) · [Várias instâncias (Redis)](#várias-instâncias-redis) · [Rastreamento](#rastreamento-o-que-dá-e-o-que-não-dá) · [Detecção de varredura](#detecção-de-varredura) · [Logs antigos](#analisar-logs-antigos) · [IA embutida](#ia-embutida-no-seu-produto) · [Referência](#referência) · [Eventos](#eventos) · [Limites](#limites-conhecidos)
+**Sumário:** [O que faz](#o-que-faz) · [Instalação rápida](#instalação-rápida) · [Colocando em produção](#colocando-em-produção) · [Neutralização](#como-a-neutralização-funciona) · [Atacante adaptativo](#atacante-adaptativo) · [Labirinto](#labirinto) · [Atacante cuidadoso](#atacante-cuidadoso) · [Várias instâncias (Redis)](#várias-instâncias-redis) · [Rastreamento](#rastreamento-o-que-dá-e-o-que-não-dá) · [Detecção de varredura](#detecção-de-varredura) · [Logs antigos](#analisar-logs-antigos) · [IA embutida](#ia-embutida-no-seu-produto) · [Referência](#referência) · [Eventos](#eventos) · [Limites](#limites-conhecidos) · [Arquitetura](#arquitetura)
 
 ## O que faz
 
@@ -241,7 +241,8 @@ Atrás de um balanceador, cada instância vê só uma parte do ataque. Nos teste
 
 ```ts
 import { createClient } from 'redis';           // ou: import { Redis } from 'ioredis'
-import { createHttpShield, redisStore } from 'cibertron';
+import { createHttpShield } from 'cibertron';
+import { redisStore } from 'cibertron/redis';
 
 const client = createClient({ url: process.env.REDIS_URL });
 await client.connect();
@@ -281,7 +282,7 @@ Os fatos duradouros também ficam num hash (`<namespace>:state`), para instânci
 Configuração recomendada em produção:
 
 ```ts
-import { redisAclCommand } from 'cibertron';
+import { redisAclCommand } from 'cibertron/redis';
 console.log(redisAclCommand('loja-prod', 'escudo', '<senha-forte>'));
 // rode a saída uma vez como administrador (redis-cli) ou configure no seu provedor gerenciado
 
@@ -391,6 +392,8 @@ Lista os clientes mais perigosos e, antes deles, os achados que não são de um 
 | Vazamento por imagem/link na resposta | `sanitizeOutput` (preserva blocos de código; use com CSP) |
 | Segredos e system prompt na saída | `redactSecrets`, `createCanary` |
 | Prompt injection direto e indireto | `inspectText`, `wrapUntrusted`. **Só sinal:** paráfrase passa |
+
+Esses módulos não dependem do escudo HTTP. Para usar só eles: `import { createToolSession, safeFetch } from 'cibertron/ai'`.
 
 ## Referência
 
@@ -502,12 +505,56 @@ Os eventos de ameaça trazem as evidências: IP, porta, método, caminho, User-A
 - A instrução escondida também revela assistentes de IA legítimos usados por pessoas reais. Por isso o padrão é só identificar (`aiAgents: 'allow'`).
 - Não substitui WAF, proteção DDoS, MFA ou segredos com privilégio mínimo.
 
+## Arquitetura
+
+```
+src/
+  index.ts      entrada principal (exporta tudo)
+  cli.ts        cibertron-logs: análise de logs antigos
+  core/         motor: só orquestra as partes abaixo
+    engine.ts     before/after: a ordem das decisões
+    actors.ts     atores (IPs ligados), quarentenas por ator e por conta, IA confirmada
+    posture.ts    endurecimento sob ataque distribuído e prova de trabalho
+    scoring.ts    pontuação por ator e por grupo, jitter
+    site-map.ts   rotas e páginas que o site realmente serve (aprendidas)
+    responses.ts  bloqueio, tarpit, mundo falso e orçamento do labirinto
+    tokens.ts     reação às iscas usadas
+    sync.ts       aplica o que outras instâncias viram
+    report.ts     relatório de clientes
+    request.ts    leitura da requisição (evidências, origem cruzada, grupos)
+    network.ts    IPs: /64, sub-rede, X-Forwarded-For, endereço público
+    streams.ts    respostas lentas e limite de simultâneas
+    context.ts    o que as partes compartilham (relógio, eventos, replicação)
+    events.ts     emissão de eventos
+    types.ts      tipos públicos (RequestMeta, ShieldOptions, Decision...)
+  adapters/     http (Node/Express), fetch (Next.js, Hono, Bun, Deno, Workers)
+  detectors/    scan, fingerprint, anomaly, exploit (IDs), volume: cada um usável sozinho
+  deception/    honeytokens, maze (labirinto), challenge (prova de trabalho)
+  shared/       protocol, envelope (AES-256-GCM), replicator, redis, memory  → cibertron/redis
+  ai/           prompt, tools, output, secrets, egress                       → cibertron/ai
+```
+
+Regras de dependência, conferidas por `npm run check:architecture` (também no CI):
+
+| Camada | Pode importar |
+| --- | --- |
+| `detectors/`, `deception/` | só `core/events.ts` |
+| `shared/` | nada do projeto |
+| `ai/` | só `core/events.ts` e `core/network.ts` (não depende do escudo HTTP) |
+| `core/` | `detectors/`, `deception/`, `shared/`; nunca `adapters/` nem `ai/` |
+| `adapters/` | `core/` |
+
+Nenhum ciclo é permitido. O motor recebe relógio, armazenamento e eventos por injeção, por isso os testes rodam sem rede e sem Redis (exceto o de integração).
+
 ## Desenvolvimento
 
 ```sh
 npm install
+npm run check     # tipos + lint + arquitetura + testes (o mesmo que o CI roda)
 npm test          # 96 testes: 12 labirinto, 13 adaptativo, 13 cuidadoso, 5 volume, 15 multi-instância, 1 com Redis real
                   # (o de Redis real sobe um redis-server temporário com senha e ACL; é pulado se não houver)
-npm run typecheck
+npm run coverage  # cobertura (hoje: 97% das linhas, 90% dos ramos)
 npm run build
 ```
+
+O CI (`.github/workflows/ci.yml`) roda tudo isso em Node 22.18, 24 e 26, com o teste de Redis real.

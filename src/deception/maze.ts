@@ -395,7 +395,7 @@ export function createMaze(options: MazeOptions) {
     return JSON.stringify(body, null, 2);
   }
 
-  function codePage(path: string, client: string, r: Rng, v: Vocab, root: string, ext: string): string {
+  function codePage(path: string, client: string, r: Rng, v: Vocab, _root: string, ext: string): string {
     const target = pageBytes * (0.5 + 0.5 * r());
     const py = ext === 'py';
     const c = py ? '#' : '//';
@@ -429,7 +429,7 @@ export function createMaze(options: MazeOptions) {
     return out.join('\n');
   }
 
-  function logPage(path: string, r: Rng, v: Vocab, root: string): string {
+  function logPage(_path: string, r: Rng, v: Vocab, _root: string): string {
     const target = pageBytes * (0.7 + 0.6 * r());
     const out: string[] = [];
     let size = 0;

@@ -1,4 +1,4 @@
-import { emit, type EventSink } from './events.ts';
+import { emit, type EventSink } from '../core/events.ts';
 
 /**
  * Volume anômalo de dados por identidade (conta ou IP), nos dois sentidos:

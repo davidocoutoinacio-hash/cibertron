@@ -2,11 +2,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import type { TLSSocket } from 'node:tls';
-import { isPublicAddress } from './egress.ts';
-import { emit } from './events.ts';
+import { isPublicAddress } from '../core/network.ts';
+import { emit } from '../core/events.ts';
 import {
   createShieldEngine, forwardedClientIp, type ClientInfo, type Decision, type RequestMeta, type ShieldOptions,
-} from './engine.ts';
+} from '../core/engine.ts';
 
 export interface HttpShieldOptions extends ShieldOptions {
   /**

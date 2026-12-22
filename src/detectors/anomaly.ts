@@ -1,4 +1,4 @@
-import { emit, type EventSink } from './events.ts';
+import { emit, type EventSink } from '../core/events.ts';
 
 /**
  * Detector de anomalia da POPULAÇÃO, para o atacante cuidadoso que nenhum detector

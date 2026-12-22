@@ -114,6 +114,7 @@ export function createChallenge(options: ChallengeOptions) {
           error: 'challenge_required',
           challenge: c,
           difficulty: bits,
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: descrição literal do algoritmo para o cliente
           algorithm: 'encontre nonce (inteiro) tal que sha256(`${challenge}:${nonce}`) comece com `difficulty` bits zero',
           verify: `${verifyPath}?c=${encodeURIComponent(c)}&n={nonce}&r=${encodeURIComponent(safeReturn(url))}`,
         }),

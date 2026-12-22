@@ -1,29 +1,10 @@
 import { lookup } from 'node:dns';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { BlockList, isIP, type LookupFunction } from 'node:net';
+import { isIP, type LookupFunction } from 'node:net';
+import { isPublicAddress } from '../core/network.ts';
 
-const blocked4 = new BlockList();
-for (const [net, prefix] of [
-  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
-  ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16],
-  ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
-] as const) blocked4.addSubnet(net, prefix, 'ipv4');
-
-// IPv6: só unicast global, menos faixas que embutem ou redirecionam para outros endereços.
-const global6 = new BlockList();
-global6.addSubnet('2000::', 3, 'ipv6');
-const blocked6 = new BlockList();
-blocked6.addSubnet('2001::', 23, 'ipv6');
-blocked6.addSubnet('2001:db8::', 32, 'ipv6');
-blocked6.addSubnet('2002::', 16, 'ipv6');
-
-export function isPublicAddress(address: string): boolean {
-  const family = isIP(address);
-  if (family === 4) return !blocked4.check(address, 'ipv4');
-  if (family === 6) return global6.check(address, 'ipv6') && !blocked6.check(address, 'ipv6');
-  return false;
-}
+export { isPublicAddress };
 
 export interface UrlPolicy {
   /** Hosts permitidos. `api.exemplo.com` é exato; `*.exemplo.com` cobre só subdomínios. */

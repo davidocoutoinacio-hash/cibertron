@@ -1,4 +1,4 @@
-import { emit, type EventSink } from './events.ts';
+import { emit, type EventSink } from '../core/events.ts';
 
 export type ScanLevel = 'ok' | 'suspicious' | 'hostile';
 
@@ -81,6 +81,7 @@ const SENSITIVE = new RegExp(
 
 // Assinaturas de exploração. Pontuam sempre, exista o caminho ou não.
 const PAYLOAD =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: o byte nulo é justamente uma assinatura de ataque
   /\.\.[/\\]|%2e%2e|%252e|%00|\x00|\$\{jndi:|<script|javascript:|union(\s|\+|%20)+(all(\s|\+|%20)+)?select|\/etc\/(passwd|shadow)|win\.ini|boot\.ini|\bcmd\.exe|;\s*(ls|id|cat|wget|curl|uname)\b|\|\s*(id|whoami|uname)\b|'\s*or\s*'?1'?\s*=\s*'?1|sleep\(\s*\d|benchmark\(|waitfor\s+delay|\{\{\s*\d+\s*\*\s*\d+\s*\}\}/;
 
 /** Arquivo estático (imagem, CSS, JS, fonte). */

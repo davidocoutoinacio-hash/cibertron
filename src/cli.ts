@@ -8,8 +8,8 @@
  */
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { createShieldEngine, type RequestMeta } from './engine.ts';
-import type { SecurityEvent } from './events.ts';
+import { createShieldEngine, type RequestMeta } from './core/engine.ts';
+import type { SecurityEvent } from './core/events.ts';
 
 const LINE = /^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+) (\S+)[^"]*" (\d{3}) (\S+)(?: "([^"]*)" "([^"]*)")?/;
 const MONTHS: Record<string, string> = {
