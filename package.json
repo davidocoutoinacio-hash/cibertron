@@ -40,6 +40,7 @@
     "check:architecture": "node scripts/check-architecture.ts",
     "check": "npm run typecheck && npm run lint && npm run check:architecture && npm test && npm run secrets",
     "build": "rm -rf dist && tsc",
+    "prepare": "npm run build",
     "prepublishOnly": "npm run check && npm run build",
     "secrets": "node src/secrets-cli.ts . --history"
   },

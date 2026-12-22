@@ -6,6 +6,9 @@
 - Código reorganizado em camadas: `core/`, `adapters/`, `detectors/`, `deception/`, `shared/`, `ai/`. O motor (antes 1.172 linhas num arquivo) agora só orquestra; atores e quarentenas, postura, pontuação, mapa do site, respostas, iscas, sincronização e relatório viraram módulos próprios. `shared` foi dividido em protocolo, envelope cifrado, replicador, adaptador Redis e hub em memória.
 - A API pública não mudou: tudo que `cibertron` exportava continua exportado.
 
+### Segurança
+- `cibertron-secrets` podia executar programas definidos no `.git/config` do repositório analisado (`core.fsmonitor`, e verificador de assinatura com `log.showSignature`) ao varrer uma pasta recebida pronta. Agora toda chamada ao git anula essas configurações, e `--fetch-prs` se recusa a rodar se o repositório configura algo que executa no `git fetch` (liberável com `--trust-repo-config`). O nome do remote não pode mais virar opção do git.
+
 ### Novo
 - Buscadores verificados (`verifiedBots`, ligado por padrão): Googlebot, Bingbot, Applebot, YandexBot e Baiduspider confirmados por DNS reverso passam sem limite de taxa, prova de trabalho, pontuação nem mundo falso. Quem finge ser buscador ganha pontos (`bot.spoofed`). `verifyBot` e `createBotVerifier` exportados.
 - Opção `policy` e `createPolicy`: termos para robôs e agentes de IA que proíbem exploração, raspagem, automação indevida e treino de modelos. O escudo serve `robots.txt` (bloqueio por finalidade, armadilhas incluídas), `ai.txt`, `llms.txt`, `/.well-known/tdmrep.json`, `/.well-known/security.txt` e `/ai-terms.{txt,html}`, e acrescenta `TDM-Reservation`, `X-Robots-Tag` e `Link` às respostas. Buscadores continuam liberados.

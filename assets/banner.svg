@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-labelledby="title desc">
+  <title id="title">cibertron</title>
+  <desc id="desc">Olho de máquina vermelho numa placa blindada, com íris pulsando e varredura girando, ao lado do nome cibertron e de um painel que registra varredura detectada, isca acionada e quarentena ativa.</desc>
+  <style>
+    .hud { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .spin { transform-box: view-box; transform-origin: 290px 200px; animation: spin 18s linear infinite; }
+    .spin-back { transform-box: view-box; transform-origin: 290px 200px; animation: spin 30s linear infinite reverse; }
+    .sweep { transform-box: view-box; transform-origin: 290px 200px; animation: spin 4s linear infinite; }
+    .pulse { transform-box: view-box; transform-origin: 290px 200px; animation: pulse 2.4s ease-in-out infinite; }
+    .core { animation: core 2.4s ease-in-out infinite; }
+    .iris { transform-box: view-box; transform-origin: 290px 200px; animation: focus 7s ease-in-out infinite; }
+    .scanline { animation: scan 5s linear infinite; }
+    .blink { transform-box: view-box; transform-origin: 290px 200px; animation: blink-eye 9s ease-in-out infinite; }
+    /* visíveis no quadro parado; no fim do ciclo apagam e reaparecem uma a uma, como num terminal */
+    .l1 { animation: l1 9s linear infinite; }
+    .l2 { animation: l2 9s linear infinite; }
+    .l3 { animation: l3 9s linear infinite; }
+    .alert { animation: blink 1.2s steps(1) infinite; }
+    .cursor { animation: blink 0.9s steps(1) infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%, 100% { opacity: .55; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.06); } }
+    @keyframes core { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+    @keyframes focus { 0%, 40%, 100% { transform: scale(1); } 46% { transform: scale(.82); } 52%, 90% { transform: scale(.9); } }
+    @keyframes scan { from { transform: translateY(-20px); } to { transform: translateY(420px); } }
+    @keyframes l1 { 0%, 80% { opacity: 1; } 80.5%, 85% { opacity: 0; } 85.5%, 100% { opacity: 1; } }
+    @keyframes l2 { 0%, 80% { opacity: 1; } 80.5%, 90% { opacity: 0; } 90.5%, 100% { opacity: 1; } }
+    @keyframes l3 { 0%, 80% { opacity: 1; } 80.5%, 95% { opacity: 0; } 95.5%, 100% { opacity: 1; } }
+    @keyframes blink-eye { 0%, 94%, 100% { transform: scaleY(1); } 96.5% { transform: scaleY(.06); } }
+    @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: .15; } }
+    @media (prefers-reduced-motion: reduce) {
+      .spin, .spin-back, .sweep, .pulse, .core, .iris, .blink, .scanline, .l1, .l2, .l3, .alert, .cursor { animation: none; }
+      .scanline { display: none; }
+    }
+  </style>
+  <defs>
+    <radialGradient id="bg" cx="24%" cy="50%" r="80%">
+      <stop offset="0" stop-color="#2a0505"/>
+      <stop offset=".45" stop-color="#0d0708"/>
+      <stop offset="1" stop-color="#050506"/>
+    </radialGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#ff2a1a" stroke-opacity=".06" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a3d44"/>
+      <stop offset=".35" stop-color="#16181c"/>
+      <stop offset=".7" stop-color="#0b0c0f"/>
+      <stop offset="1" stop-color="#2b2e34"/>
+    </linearGradient>
+    <radialGradient id="iris" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffe9dc"/>
+      <stop offset=".18" stop-color="#ff7a52"/>
+      <stop offset=".45" stop-color="#ff1d0d"/>
+      <stop offset=".8" stop-color="#8a0300"/>
+      <stop offset="1" stop-color="#2a0000"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff2a1a" stop-opacity=".55"/>
+      <stop offset=".6" stop-color="#ff1a0a" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#ff1a0a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sweepGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff2a1a" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ff2a1a" stop-opacity=".45"/>
+    </linearGradient>
+    <linearGradient id="scanGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff2a1a" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#ff2a1a" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ff2a1a" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="textGlow" x="-10%" y="-40%" width="120%" height="180%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="lens"><path d="M140 200 C200 90 380 90 440 200 C380 310 200 310 140 200 Z"/></clipPath>
+    <clipPath id="frame"><rect width="1200" height="400" rx="18"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="400" fill="url(#bg)"/>
+    <rect width="1200" height="400" fill="url(#grid)"/>
+
+    <!-- halo do olho -->
+    <circle class="pulse" cx="290" cy="200" r="210" fill="url(#halo)"/>
+
+    <!-- placa blindada -->
+    <polygon points="105,200 160,92 250,52 350,56 440,110 475,200 430,300 330,350 230,346 150,296" fill="url(#metal)" stroke="#4a4e56" stroke-width="2" stroke-linejoin="round"/>
+    <polygon points="138,200 183,111 257,79 339,82 415,126 442,200 405,282 323,323 241,320 175,279" fill="#0c0d10" stroke="#000" stroke-opacity=".7" stroke-width="3" stroke-linejoin="round"/>
+    <g stroke="#2e3138" stroke-width="2">
+      <line x1="105" y1="200" x2="138" y2="200"/><line x1="475" y1="200" x2="442" y2="200"/>
+      <line x1="250" y1="52" x2="257" y2="79"/><line x1="430" y1="300" x2="405" y2="282"/>
+      <line x1="160" y1="92" x2="183" y2="111"/><line x1="330" y1="350" x2="323" y2="323"/>
+    </g>
+    <g fill="#5a5f68" stroke="#111" stroke-width="1.5">
+      <circle cx="171" cy="101" r="4.5"/><circle cx="427" cy="119" r="4.5"/><circle cx="417" cy="291" r="4.5"/>
+      <circle cx="163" cy="286" r="4.5"/><circle cx="300" cy="64" r="4.5"/><circle cx="280" cy="337" r="4.5"/>
+    </g>
+
+    <!-- abertura do olho (amêndoa) -->
+    <path d="M140 200 C200 90 380 90 440 200 C380 310 200 310 140 200 Z" fill="#050101"/>
+    <g class="blink">
+      <g clip-path="url(#lens)">
+        <rect x="140" y="110" width="300" height="180" fill="#0a0203"/>
+        <g class="sweep">
+          <path d="M290 200 L420 200 A130 130 0 0 0 382 108 Z" fill="url(#sweepGrad)"/>
+        </g>
+        <circle class="spin" cx="290" cy="200" r="104" fill="none" stroke="#ff2a1a" stroke-opacity=".55" stroke-width="3" stroke-dasharray="38 16"/>
+        <circle class="spin-back" cx="290" cy="200" r="90" fill="none" stroke="#ff4a2f" stroke-opacity=".4" stroke-width="1.5" stroke-dasharray="2 7"/>
+        <g class="iris">
+          <circle cx="290" cy="200" r="70" fill="#1a0000"/>
+          <circle cx="290" cy="200" r="64" fill="url(#iris)" filter="url(#glow)"/>
+          <circle cx="290" cy="200" r="40" fill="none" stroke="#ffb199" stroke-opacity=".35" stroke-width="1"/>
+          <circle cx="290" cy="200" r="24" fill="none" stroke="#ffd7c7" stroke-opacity=".3" stroke-width="1"/>
+        </g>
+        <circle class="core" cx="290" cy="200" r="11" fill="#fff4ee" filter="url(#glow)"/>
+        <ellipse cx="256" cy="158" rx="22" ry="9" fill="#fff" fill-opacity=".16" transform="rotate(-20 256 158)"/>
+      </g>
+    </g>
+    <path d="M140 200 C200 90 380 90 440 200 C380 310 200 310 140 200 Z" fill="none" stroke="#3c4048" stroke-width="7"/>
+    <path d="M140 200 C200 90 380 90 440 200 C380 310 200 310 140 200 Z" fill="none" stroke="#ff2a1a" stroke-opacity=".5" stroke-width="1.2"/>
+
+    <!-- mira -->
+    <g stroke="#ff2a1a" stroke-opacity=".7" stroke-width="2" fill="none">
+      <path d="M118 34h-22v22"/><path d="M462 34h22v22"/>
+      <path d="M118 366h-22v-22"/><path d="M462 366h22v-22"/>
+    </g>
+    <g stroke="#ff2a1a" stroke-opacity=".45" stroke-width="1">
+      <line x1="290" y1="14" x2="290" y2="40"/><line x1="290" y1="360" x2="290" y2="386"/>
+      <line x1="104" y1="200" x2="130" y2="200"/><line x1="450" y1="200" x2="476" y2="200"/>
+    </g>
+
+    <!-- texto -->
+    <text x="540" y="128" class="hud" font-size="64" font-weight="700" letter-spacing="12" fill="#f4f1f0" filter="url(#textGlow)">CIBERTRON</text>
+    <rect x="542" y="146" width="560" height="2" fill="#ff2a1a" fill-opacity=".7"/>
+    <text x="542" y="184" class="hud" font-size="20" fill="#d9d2d0">Escudo contra exploração de sistemas por IA</text>
+
+    <g class="hud" font-size="17" fill="#ff4a35">
+      <text class="l1" x="542" y="240">&gt; varredura detectada ....... 203.0.113.7</text>
+      <text class="l2" x="542" y="270">&gt; isca acionada ............. IPs ligados ao ator</text>
+      <text class="l3" x="542" y="300">&gt; quarentena ................ <tspan class="alert" font-weight="700">ATIVA</tspan></text>
+      <rect class="cursor" x="542" y="316" width="11" height="18" fill="#ff4a35"/>
+    </g>
+    <text x="542" y="364" class="hud" font-size="13" fill="#8a7f7d" letter-spacing="1">DETECTA · RASTREIA · ENGANA · NEUTRALIZA</text>
+
+    <!-- linha de varredura -->
+    <rect class="scanline" x="0" y="0" width="1200" height="22" fill="url(#scanGrad)"/>
+  </g>
+  <rect x="1" y="1" width="1198" height="398" rx="17" fill="none" stroke="#ff2a1a" stroke-opacity=".25" stroke-width="2"/>
+</svg>

@@ -1,8 +1,26 @@
-# cibertron
+<p align="center">
+  <img src="assets/banner.svg" alt="cibertron: olho de máquina vermelho numa placa blindada, vigiando o tráfego" width="100%">
+</p>
 
-Escudo plugável para aplicações web contra agentes de IA ofensivos. Detecta, rastreia e neutraliza quem explora o seu sistema, e protege a IA que você embute no seu produto. Node 22.18+, sem dependências em produção.
+<h3 align="center">Escudo plugável contra exploração de sistemas web por agentes de IA</h3>
+
+<p align="center">
+  Detecta varredura · rastreia o atacante por iscas · prende em quarentena · gasta o tempo dele num labirinto
+  <br>
+  <sub>Node 22.18+ · TypeScript · zero dependências em produção · Express, Next.js, Hono, Bun, Deno, Workers</sub>
+</p>
+
+---
+
+Agentes de IA tornaram barato varrer e explorar sistemas: o que levava dias de trabalho de uma pessoa, um agente faz em minutos, sem cansar, de muitos IPs. O cibertron entra na frente da sua aplicação e responde a isso dentro do **seu** sistema: detecta, rastreia, engana e neutraliza quem explora, e protege a IA que você embute no seu produto.
 
 **Premissa:** "detectar IA" pelo tráfego é pouco confiável, porque qualquer cabeçalho pode ser falsificado. Por isso a biblioteca aposta no que não depende de o atacante se declarar: **comportamento** (varredura de caminhos) e **engano** (iscas e armadilhas que só um atacante usaria). Quem cai numa isca se denuncia sem margem para falso positivo.
+
+> [!IMPORTANT]
+> **Status: experimental (0.x).** Coberto por 137 testes automatizados, testes de mutação e um teste com Redis real, mas ainda **não validado em produção de terceiros**. Comece com `mode: 'monitor'` (registra tudo e não bloqueia nada), observe os eventos por alguns dias e só então ligue o modo `enforce`.
+
+> [!NOTE]
+> **Só defesa.** Tudo acontece dentro do seu próprio sistema. Não há contra-ataque, não há código de exploração, e o IP registrado é o último salto (o que chega ao seu servidor), tratado como dado pessoal (LGPD).
 
 **Sumário:** [O que faz](#o-que-faz) · [Instalação rápida](#instalação-rápida) · [Colocando em produção](#colocando-em-produção) · [Neutralização](#como-a-neutralização-funciona) · [Atacante adaptativo](#atacante-adaptativo) · [Labirinto](#labirinto) · [Atacante cuidadoso](#atacante-cuidadoso) · [Buscadores verificados](#buscadores-verificados) · [Várias instâncias (Redis)](#várias-instâncias-redis) · [Rastreamento](#rastreamento-o-que-dá-e-o-que-não-dá) · [Detecção de varredura](#detecção-de-varredura) · [Logs antigos](#analisar-logs-antigos) · [IA embutida](#ia-embutida-no-seu-produto) · [Termos para IA](#termos-para-robôs-e-agentes-de-ia) · [Credenciais no código](#credenciais-no-código-e-no-histórico-do-git) · [Referência](#referência) · [Eventos](#eventos) · [Limites](#limites-conhecidos) · [Arquitetura](#arquitetura)
 
@@ -24,6 +42,16 @@ Escudo plugável para aplicações web contra agentes de IA ofensivos. Detecta, 
 | **Credenciais no código** | `cibertron-secrets`: 266 formatos de chave, token, senha e chave privada fora do `.env`, no código atual e em todo o histórico do git (commits, branches, tags, PRs, reflog) | Formatos com prefixo: forte. Sem prefixo: depende do nome da variável |
 
 ## Instalação rápida
+
+Ainda não está no npm. Instale direto do GitHub (o pacote se compila na instalação):
+
+```sh
+npm install github:<usuario>/cibertron
+```
+
+> [!WARNING]
+> Não rode `npx cibertron-secrets` nem `npx cibertron-logs` **sem instalar antes**. Sem o pacote instalado, o `npx` procura esse nome no npm, e lá pode existir um pacote de outra pessoa com o mesmo nome.
+
 
 ### Express / Node
 
@@ -576,6 +604,8 @@ npx cibertron-secrets . || exit 1
 
 **Achou no histórico? Troque a credencial.** Apagar do código ou reescrever o histórico (`git filter-repo`) não resolve sozinho: todo clone, fork e PR já tem a cópia, e no GitHub as PRs antigas guardam uma cópia que só o suporte remove. Reescrever o histórico é opcional, exige force push e que todos reclonem.
 
+**Repositório de terceiros.** O `.git/config` de um repositório pode mandar o git executar programas. Por isso o scanner anula, em toda chamada ao git, o que executa algo nos comandos de leitura (`core.fsmonitor`, hooks, pager, verificação de assinatura). Com `--fetch-prs`, se o próprio repositório configura algo que roda no `git fetch` (ajudante de credenciais, `core.sshCommand`, `remote.*.uploadpack`), as PRs não são buscadas e o motivo aparece. Num repositório seu, `--trust-repo-config` libera. Num repositório de terceiros, prefira um clone novo: o `git clone` não copia o `.git/config` de quem o enviou.
+
 **Limites.** Formatos sem prefixo dependem do nome da variável. A seed phrase é reconhecida pelo formato (12 a 24 palavras com contexto), sem conferir a lista de palavras BIP-39. Não varre objetos soltos (commits que nenhuma referência nem o reflog alcançam) nem PRs de outros remotos além do indicado. Arquivos binários e maiores que `--max-size` (1 MB) são pulados.
 
 Também por código: `import { scanDirectory, scanHistory, scanText } from 'cibertron/scanner'`.
@@ -746,7 +776,7 @@ Nenhum ciclo é permitido. O motor recebe relógio, armazenamento e eventos por 
 ```sh
 npm install
 npm run check     # tipos + lint + arquitetura + testes + cibertron-secrets no próprio repositório (o mesmo que o CI roda)
-npm test          # 136 testes: 17 de credenciais (9 de formatos, 8 com repositórios git reais), 9 de termos, 9 de buscadores, 12 labirinto, 13 adaptativo,
+npm test          # 137 testes: 18 de credenciais (9 de formatos, 9 com repositórios git reais), 9 de termos, 9 de buscadores, 12 labirinto, 13 adaptativo,
                   # 13 cuidadoso, 5 volume, 15 multi-instância, 1 com Redis real
                   # (o de Redis real sobe um redis-server temporário com senha e ACL; é pulado se não houver)
 npm run coverage  # cobertura (hoje: 97% das linhas, 89% dos ramos)
@@ -754,3 +784,13 @@ npm run build
 ```
 
 O CI (`.github/workflows/ci.yml`) roda tudo isso em Node 22.18, 24 e 26, com o teste de Redis real.
+
+## Contribuindo
+
+Issues e pull requests são bem-vindos. Antes de abrir um PR, rode `npm run check`: é o mesmo que o CI roda. Mudanças de comportamento precisam de teste, e o teste precisa falhar sem a mudança.
+
+O escopo é defesa. Propostas de contra-ataque, de ação fora do sistema protegido ou de código de exploração funcional não entram, mesmo "contra atacantes".
+
+## Segurança
+
+Achou uma vulnerabilidade no cibertron? **Não abra uma issue pública.** Veja [SECURITY.md](SECURITY.md).

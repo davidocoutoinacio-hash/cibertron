@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { git, gitList, gitRoot, readBlobs } from './git.ts';
+import { git, gitArgs, gitList, gitRoot, readBlobs, riskyRepoConfig } from './git.ts';
 import { BINARY_EXT, globToRegex, isEnvFile, scanText, type EnvProblem, type Finding } from './scan.ts';
 
 export interface HistoryFinding extends Finding {
@@ -30,6 +30,12 @@ export interface HistoryScanOptions {
   fetchPullRequests?: boolean;
   /** Padrão `origin`. */
   remote?: string;
+  /**
+   * Busca as PRs mesmo que o `.git/config` do próprio repositório defina algo que executa programas
+   * no `git fetch` (ajudante de credenciais, `core.sshCommand`, `remote.*.uploadpack`). Só para
+   * repositório seu: num repositório de terceiros, use um clone novo (o clone não copia o config).
+   */
+  trustRepoConfig?: boolean;
   /** Inclui commits que só existem no reflog local (amend, rebase, reset). Padrão true. */
   reflog?: boolean;
 }
@@ -69,7 +75,7 @@ function fetchPullRequests(root: string, remote: string) {
     [`+refs/pull/*/head:refs/remotes/${remote}/pr/*`, 'GitHub'],
     [`+refs/merge-requests/*/head:refs/remotes/${remote}/mr/*`, 'GitLab'],
   ] as const) {
-    const res = spawnSync('git', ['-C', root, 'fetch', '--no-tags', '--quiet', remote, spec], { encoding: 'utf8' });
+    const res = spawnSync('git', gitArgs(root, ['fetch', '--no-tags', '--quiet', '--', remote, spec]), { encoding: 'utf8' });
     if (res.status !== 0) errors.push(`${label}: ${(res.stderr || '').trim().split('\n').at(-1) ?? 'falhou'}`);
   }
   const fetched = git(root, ['for-each-ref', '--format=x', `refs/remotes/${remote}/pr`, `refs/remotes/${remote}/mr`])
@@ -86,6 +92,18 @@ export function scanHistory(dir: string, options: HistoryScanOptions = {}): Hist
   const { includePublic = false, maxFileBytes = 1024 * 1024, reflog = true, remote = 'origin' } = options;
   const root = gitRoot(dir);
   if (!root) throw new Error(`não é um repositório git: ${dir}`);
+  // nome de remote com cara de opção (`--upload-pack=...`) viraria argumento do git
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(remote)) throw new Error(`nome de remote inválido: ${remote}`);
+  if (options.fetchPullRequests && !options.trustRepoConfig) {
+    const risky = riskyRepoConfig(root);
+    if (risky.length) {
+      throw new Error(
+        `a configuração do próprio repositório (.git/config) define ${risky.join(', ')}, que executa programas no git fetch. `
+        + 'Por segurança, as PRs não foram buscadas. Se o repositório é seu e você confia nessa configuração, '
+        + 'use --trust-repo-config; se é de terceiros, faça um clone novo (o clone não copia o .git/config).',
+      );
+    }
+  }
   const pullRequests = options.fetchPullRequests ? fetchPullRequests(root, remote) : undefined;
   const revs = ['--all', ...(reflog ? ['--reflog'] : [])];
   const patterns = (options.ignore ?? []).map(globToRegex);
@@ -111,7 +129,7 @@ export function scanHistory(dir: string, options: HistoryScanOptions = {}): Hist
     const space = line.indexOf(' ');
     if (space > 0 && !pathOf.has(line.slice(0, space))) pathOf.set(line.slice(0, space), line.slice(space + 1));
   }
-  const check = spawnSync('git', ['-C', root, 'cat-file', '--batch-check=%(objectname) %(objecttype) %(objectsize)'], {
+  const check = spawnSync('git', gitArgs(root, ['cat-file', '--batch-check=%(objectname) %(objecttype) %(objectsize)']), {
     input: `${[...pathOf.keys()].join('\n')}\n`, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024,
   });
   const blobs: Array<{ id: string; path: string; size: number }> = [];

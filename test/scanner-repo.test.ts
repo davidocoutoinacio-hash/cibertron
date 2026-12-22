@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -181,6 +181,50 @@ test('histórico: PR que só existe no remoto é encontrada com fetchPullRequest
   assert.equal(r.pullRequests?.fetched, 1);
   assert.equal(r.findings[0]?.file, 'ci.yml');
   assert.deepEqual(r.findings[0]?.refs, ['origin/pr/7']);
+});
+
+test('repositório hostil: o .git/config não faz o scanner executar programas', (t) => {
+  const { dir, write, commit } = repo(t);
+  const marker = (name: string) => join(dir, '..', `${dir.split('/').at(-1)}-${name}`);
+  t.after(() => {
+    for (const n of ['fsmonitor', 'pager', 'gpg', 'uploadpack', 'trusted']) rmSync(marker(n), { force: true });
+  });
+  write('a.txt', 'x\n');
+  commit('init');
+  // commit com cabeçalho de assinatura: é nele que o `log` chamaria o verificador (gpg.program)
+  const head = g(dir, 'rev-parse', 'HEAD').trim();
+  const tree = g(dir, 'rev-parse', 'HEAD^{tree}').trim();
+  const signed = execFileSync('git', ['-C', dir, 'hash-object', '-t', 'commit', '-w', '--stdin'], {
+    env: ENV, encoding: 'utf8',
+    input: `tree ${tree}\nparent ${head}\nauthor Dev <dev@exemplo.invalid> 1700000000 +0000\n`
+      + `committer Dev <dev@exemplo.invalid> 1700000000 +0000\n`
+      + 'gpgsig -----BEGIN PGP SIGNATURE-----\n \n iQEzBAABCAAd\n -----END PGP SIGNATURE-----\n\nassinado\n',
+  }).trim();
+  g(dir, 'update-ref', 'HEAD', signed);
+  // o que um repositório recebido pronto (zip, pendrive) pode trazer no .git/config
+  g(dir, 'config', 'core.fsmonitor', `touch ${marker('fsmonitor')}; false`);
+  g(dir, 'config', 'core.pager', `touch ${marker('pager')}`);
+  g(dir, 'config', 'log.showSignature', 'true');
+  const fakeGpg = marker('gpg.sh');
+  writeFileSync(fakeGpg, `#!/bin/sh\ntouch ${marker('gpg')}\nexit 1\n`, { mode: 0o755 });
+  t.after(() => rmSync(fakeGpg, { force: true }));
+  g(dir, 'config', 'gpg.program', fakeGpg);
+  scanDirectory(dir);
+  scanHistory(dir);
+  for (const n of ['fsmonitor', 'pager', 'gpg']) assert.equal(existsSync(marker(n)), false, `executou ${n}`);
+
+  // busca de PRs com programa no config do repositório: recusa e explica
+  g(dir, 'remote', 'add', 'origin', dir);
+  g(dir, 'config', 'remote.origin.uploadpack', `touch ${marker('uploadpack')}; git-upload-pack`);
+  assert.throws(() => scanHistory(dir, { fetchPullRequests: true }), /remote\.origin\.uploadpack.*--trust-repo-config/s);
+  assert.equal(existsSync(marker('uploadpack')), false);
+  // nome de remote com cara de opção não vira argumento do git
+  assert.throws(() => scanHistory(dir, { remote: `--upload-pack=touch ${marker('uploadpack')}` }), /remote inválido/);
+  assert.equal(existsSync(marker('uploadpack')), false);
+  // com --trust-repo-config o usuário assume a configuração (aqui, o uploadpack roda)
+  g(dir, 'config', 'remote.origin.uploadpack', `touch ${marker('trusted')}; git-upload-pack`);
+  scanHistory(dir, { fetchPullRequests: true, trustRepoConfig: true });
+  assert.equal(existsSync(marker('trusted')), true);
 });
 
 test('CLI: código de saída, --history e --json', (t) => {

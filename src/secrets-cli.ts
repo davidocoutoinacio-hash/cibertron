@@ -20,6 +20,9 @@ escritas no código-fonte, fora dos arquivos .env. Sem pasta, pergunta qual veri
   --fetch-prs        baixa antes as PRs do GitHub (refs/pull/*) e merge requests do GitLab, inclusive
                      fechadas e de forks, para varrê-las também (acessa a rede; implica --history)
   --remote NOME      remote das PRs (padrão: origin)
+  --trust-repo-config  busca as PRs mesmo que o .git/config do repositório defina algo que executa
+                     programas no git fetch. Só em repositório seu; em repositório de terceiros,
+                     use um clone novo
 
   --json             saída em JSON (para CI e outras ferramentas)
   --public           mostra também chaves feitas para serem públicas (Stripe pk_, Supabase anon...)
@@ -60,6 +63,7 @@ async function main(argv: string[]): Promise<number> {
   if (failOn !== 'alta' && failOn !== 'media') throw new Error('--fail-on aceita alta ou media');
   const ignore = values('--ignore');
   const fetchPrs = flag('--fetch-prs');
+  const trustRepoConfig = flag('--trust-repo-config');
   const history = flag('--history') || fetchPrs;
   const remote = values('--remote').at(-1) ?? 'origin';
   const maxSize = Number(values('--max-size').at(-1) ?? 1);
@@ -86,7 +90,7 @@ async function main(argv: string[]): Promise<number> {
   let past: ReturnType<typeof scanHistory> | undefined;
   if (history) {
     if (!json) console.log('');
-    past = scanHistory(root, { includePublic, ignore, maxFileBytes, fetchPullRequests: fetchPrs, remote });
+    past = scanHistory(root, { includePublic, ignore, maxFileBytes, fetchPullRequests: fetchPrs, remote, trustRepoConfig });
     if (!json) console.log(formatHistoryReport(past, color));
   }
   const failed = fails(current) || (past !== undefined && fails(past));
