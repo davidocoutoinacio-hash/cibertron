@@ -7,6 +7,8 @@
 - A API pública não mudou: tudo que `cibertron` exportava continua exportado.
 
 ### Segurança
+- ReDoS: 22 expressões regulares podiam ser forçadas a custo quadrático. As graves: o User-Agent (`Version/` seguido de 16 KB de dígitos gastava ~0,9 s por requisição) e a saída de modelo na IA embutida (`\r` e `\u2028` reiniciavam a busca). Também a análise de logs e várias regras do scanner (um arquivo montado travava o CI). Corrigidas para custo linear ou limitado; `scanText` não recorta mais a linha a cada candidato e para em 1.000 achados por arquivo.
+- `npm run check:redos` (também no CI): confere todas as expressões regulares com o recheck e mede o pior caso no tamanho que o atacante controla em cada camada.
 - `cibertron-secrets` podia executar programas definidos no `.git/config` do repositório analisado (`core.fsmonitor`, e verificador de assinatura com `log.showSignature`) ao varrer uma pasta recebida pronta. Agora toda chamada ao git anula essas configurações, e `--fetch-prs` se recusa a rodar se o repositório configura algo que executa no `git fetch` (liberável com `--trust-repo-config`). O nome do remote não pode mais virar opção do git.
 
 ### Corrigido

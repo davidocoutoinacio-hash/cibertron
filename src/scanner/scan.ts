@@ -81,6 +81,12 @@ const lineStartsOf = (text: string) => {
   return starts;
 };
 
+/**
+ * Achados por arquivo. Acima disso o arquivo é um despejo gerado (o CI já falha), e continuar
+ * comparando cada candidato com os anteriores tornaria a varredura quadrática.
+ */
+export const MAX_FINDINGS_PER_FILE = 1000;
+
 function position(starts: number[], index: number): { line: number; column: number } {
   let lo = 0;
   let hi = starts.length - 1;
@@ -102,22 +108,42 @@ const fingerprintOf = (value: string) => createHash('sha256').update(value).dige
 export function scanText(text: string, file = '<texto>', options: Pick<SecretScanOptions, 'includePublic'> = {}): Finding[] {
   const starts = lineStartsOf(text);
   const lineAt = (n: number) => text.slice(starts[n - 1] ?? 0, (starts[n] ?? text.length + 1) - 1);
+  // por linha, calculado uma vez: num arquivo de uma linha só com milhares de candidatos, recortar
+  // e varrer a linha a cada candidato seria quadrático
+  const suppressedLines = new Map<number, boolean>();
+  const suppressed = (n: number) => {
+    let v = suppressedLines.get(n);
+    if (v === undefined) {
+      v = lineAt(n).includes(SUPPRESS);
+      suppressedLines.set(n, v);
+    }
+    return v;
+  };
   const taken: Array<{ from: number; to: number; finding: Finding }> = [];
   const findings: Finding[] = [];
 
   for (const rule of RULES as Rule[]) {
+    if (findings.length >= MAX_FINDINGS_PER_FILE) break;
     if (rule.severity === 'publica' && !options.includePublic) continue;
     if (rule.skipFiles?.test(file)) continue;
+    const contextLines = new Map<number, boolean>();
+    const inContext = (n: number) => {
+      let v = contextLines.get(n);
+      if (v === undefined) {
+        v = rule.context!.test(lineAt(n));
+        contextLines.set(n, v);
+      }
+      return v;
+    };
     for (const m of text.matchAll(rule.pattern)) {
+      if (findings.length >= MAX_FINDINGS_PER_FILE) break;
       const from = m.index;
       const to = from + m[0].length;
       const value = (rule.group !== undefined ? m[rule.group] : m.slice(1).find((g) => g !== undefined)) ?? m[0];
       if (!value) continue;
       const { line, column } = position(starts, from);
-      const here = lineAt(line);
-      const before = line > 1 ? lineAt(line - 1) : '';
-      if (here.includes(SUPPRESS) || before.includes(SUPPRESS)) continue;
-      if (rule.context && !rule.context.test(here) && !rule.context.test(before)) continue;
+      if (suppressed(line) || (line > 1 && suppressed(line - 1))) continue;
+      if (rule.context && !inContext(line) && !(line > 1 && inContext(line - 1))) continue;
       if (!rule.allowRepeats && isPlaceholder(value)) continue;
       if (rule.minEntropy !== undefined && entropy(value) < rule.minEntropy) continue;
       const verdict = rule.validate ? rule.validate(value, m) : true;
@@ -168,13 +194,13 @@ function checkEnvFiles(root: string, mode: 'git' | 'filesystem', listed: string[
     }
   } else if (envOnDisk.length > 0) {
     const ignore = existsSync(join(root, '.gitignore')) ? readFileSync(join(root, '.gitignore'), 'utf8') : '';
-    if (!/^\s*\/?(?:\*\*\/)?\.env(?:\*|\.\*)?\s*$/m.test(ignore) && !/^\s*\*\.env\s*$/m.test(ignore)) {
+    if (!/^[ \t]*\/?(?:\*\*\/)?\.env(?:\*|\.\*)?[ \t]*\r?$/m.test(ignore) && !/^[ \t]*\*\.env[ \t]*\r?$/m.test(ignore)) {
       problems.push({ file: '.gitignore', severity: 'media', message: 'não há regra para .env (a pasta não é um repositório git; confira antes de versionar)' });
     }
   }
   if (envOnDisk.length > 0 && existsSync(join(root, 'Dockerfile'))) {
     const di = existsSync(join(root, '.dockerignore')) ? readFileSync(join(root, '.dockerignore'), 'utf8') : '';
-    if (!/^\s*(?:\*\*\/)?\.env/m.test(di) && !/^\s*\*\*?\/?\*?\.env/m.test(di)) {
+    if (!/^[ \t]*(?:\*\*\/)?\.env/m.test(di) && !/^[ \t]*\*\*?\/?\*?\.env/m.test(di)) {
       problems.push({ file: '.dockerignore', severity: 'alta', message: 'o .env não é excluído: um `COPY . .` no Dockerfile coloca as credenciais dentro da imagem' });
     }
   }

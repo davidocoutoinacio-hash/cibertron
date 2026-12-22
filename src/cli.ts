@@ -11,7 +11,8 @@ import { createInterface } from 'node:readline';
 import { createShieldEngine, type RequestMeta } from './core/engine.ts';
 import type { SecurityEvent } from './core/events.ts';
 
-const LINE = /^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+) (\S+)[^"]*" (\d{3}) (\S+)(?: "([^"]*)" "([^"]*)")?/;
+// método e caminho não contêm espaço nem aspas: sem sobreposição entre os trechos, sem ReDoS
+const LINE = /^(\S+) \S+ \S+ \[([^\]]+)\] "([^\s"]+) ([^\s"]+)(?: [^"]*)?" (\d{3}) (\S+)(?: "([^"]*)" "([^"]*)")?/;
 const MONTHS: Record<string, string> = {
   Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06',
   Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12',

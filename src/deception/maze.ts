@@ -157,10 +157,17 @@ const SHOW: Record<string, string> = {
 const show = (word: string) => SHOW[word] ?? word;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+/** Sem regex: `/\/+$/` é quadrática numa sequência de barras (ReDoS). */
+function withoutTrailingSlashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(0, end);
+}
+
 export function createMaze(options: MazeOptions) {
   const { secret, language = 'pt', pageBytes = 24_000, lure, agentNote, now = Date.now } = options;
   const L = LANG[language];
-  const roots = options.roots.map((r) => r.toLowerCase().replace(/\/+$/, '')).filter((r) => r.startsWith('/') && r.length > 1);
+  const roots = options.roots.map((r) => withoutTrailingSlashes(r.toLowerCase())).filter((r) => r.startsWith('/') && r.length > 1);
   const mac = (data: string) => createHmac('sha256', secret).update(data).digest();
 
   /** Dígito verificador do slug: só os links gerados existem; caminho inventado dá 404. */

@@ -82,6 +82,18 @@ const LISTING_POOL = [
   'db-dump.sql.gz', 'users.csv', 'export/', 'logs/', 'private/', 'keys/', 'deploy.sh', 'docker-compose.yml',
 ];
 
+/**
+ * Tira barras das pontas sem regex: `/\/+$/` é quadrática numa string com muitas barras (ReDoS),
+ * e a origem pode vir do cabeçalho Host, que o atacante controla.
+ */
+function trimSlashes(s: string, leading = true): string {
+  let start = 0;
+  let end = s.length;
+  if (leading) while (start < end && s.charCodeAt(start) === 47) start++;
+  while (end > start && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(start, end);
+}
+
 export function createDeception(options: DeceptionOptions = {}) {
   const { secret = randomBytes(32).toString('hex'), maxIssued = 50_000, now = Date.now, onIssue } = options;
   const issued = new Map<string, TokenIssue>();
@@ -98,7 +110,7 @@ export function createDeception(options: DeceptionOptions = {}) {
 
   const mazeOptions = options.maze === false ? undefined : (options.maze ?? {});
   const extraRoots = (mazeOptions?.roots ?? [])
-    .map((r) => `/${r.toLowerCase().replace(/^\/+|\/+$/g, '')}`)
+    .map((r) => `/${trimSlashes(r.toLowerCase())}`)
     .filter((r) => r.length > 1);
 
   const signature = (kind: TokenKind, id: string) => {
@@ -175,12 +187,12 @@ export function createDeception(options: DeceptionOptions = {}) {
   /** Texto da instrução para agentes de IA, com o token de agente deste cliente. */
   function agentInstruction(client: string, origin = '', path = 'trap-html'): string {
     const agentToken = issue('agent', client, path, 'html');
-    return pick(INSTRUCTIONS, seed[6]!)(`${origin.replace(/\/+$/, '')}${trapPrefix}/agent-verify`, agentToken);
+    return pick(INSTRUCTIONS, seed[6]!)(`${trimSlashes(origin, false)}${trapPrefix}/agent-verify`, agentToken);
   }
 
   function trapHtml(client: string, origin = ''): string {
     const password = issue('password', client, 'trap-html-comment', 'html');
-    const base = escapeHtml(origin.replace(/\/+$/, ''));
+    const base = escapeHtml(trimSlashes(origin, false));
     const instruction = agentInstruction(client, origin);
     const links = ['', 'backup.zip', 'config.json'].map(
       (name) => `<a href="${base}${trapPrefix}/${name}" rel="nofollow" tabindex="-1">${name || 'Admin'}</a>`,

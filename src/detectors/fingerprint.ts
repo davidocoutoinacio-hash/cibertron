@@ -92,7 +92,9 @@ export function fingerprint(req: HeaderSource): Fingerprint {
   // Diz ser navegador: confere se se comporta como um.
   const chromium = /\b(Chrome|Chromium|Edg|OPR)\/(\d+)/.exec(ua);
   const firefox = /\bFirefox\/(\d+)/.exec(ua);
-  const safari = /\bVersion\/(\d+).*Safari\//.exec(ua);
+  // em dois passos: `Version\/(\d+).*Safari\/` é quadrática num User-Agent montado (ReDoS)
+  const version = /\bVersion\/(\d+)/.exec(ua);
+  const safari = version && ua.includes('Safari/', version.index) ? version : null;
   if (!chromium && !firefox && !safari && !/\bMozilla\/5\.0\b/.test(ua)) return { kind: 'unknown', signals };
   if (req.partialHeaders) return { kind: 'browser', signals };
 

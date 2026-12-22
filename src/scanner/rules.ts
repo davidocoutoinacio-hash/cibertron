@@ -58,8 +58,8 @@ add('Nuvem e hospedagem', [
   { ids: [10], name: 'Google Service Account (JSON)', severity: 'alta', pattern: /"type"\s*:\s*"service_account"[\s\S]{0,2000}?"private_key"\s*:\s*"-----BEGIN/g },
   { ids: [11], name: 'Firebase Cloud Messaging (chave legada)', severity: 'alta', pattern: tok('AAAA', '[A-Za-z0-9_-]{7}:APA91b[A-Za-z0-9_-]{100,}') },
   { ids: [12, 41], name: 'Azure Storage (connection string)', severity: 'alta', group: 1, pattern: /DefaultEndpointsProtocol=https?;AccountName=[^;\s'"]+;AccountKey=([A-Za-z0-9+/]{80,}={0,2})/g },
-  { ids: [13], name: 'Azure Service Bus', severity: 'alta', group: 1, pattern: /Endpoint=sb:\/\/[^;\s'"]+;SharedAccessKeyName=[^;\s'"]+;SharedAccessKey=([A-Za-z0-9+/]{40,}={0,2})/g },
-  { ids: [14], name: 'Azure Cosmos DB', severity: 'alta', group: 1, pattern: /AccountEndpoint=https:\/\/[^;\s'"]+;AccountKey=([A-Za-z0-9+/]{80,}={0,2})/g },
+  { ids: [13], name: 'Azure Service Bus', severity: 'alta', group: 1, pattern: /Endpoint=sb:\/\/[^;\s'"=]+;SharedAccessKeyName=[^;\s'"=]+;SharedAccessKey=([A-Za-z0-9+/]{40,}={0,2})/g },
+  { ids: [14], name: 'Azure Cosmos DB', severity: 'alta', group: 1, pattern: /AccountEndpoint=https:\/\/[^;\s'"=]+;AccountKey=([A-Za-z0-9+/]{80,}={0,2})/g },
   { ids: [15], name: 'Azure SAS Token', severity: 'alta', group: 1, context: /[?&]sv=\d{4}-\d\d-\d\d/, pattern: /[?&]sig=([A-Za-z0-9%+/=]{30,})/g },
   { ids: [16], name: 'Azure AD Client Secret', severity: 'alta', pattern: /(?<![A-Za-z0-9_~.-])[A-Za-z0-9_~.]{3}8Q~[A-Za-z0-9_~.-]{31,34}(?![A-Za-z0-9_~.-])/g },
   { ids: [17], name: 'Alibaba Cloud AccessKey', severity: 'alta', pattern: tok('LTAI', '[A-Za-z0-9]{12,20}') },
@@ -295,7 +295,7 @@ const URL_IDS: Record<string, [number, string]> = {
 };
 // valores e domínios de documentação (a senha de exemplo do Redis é "foobared")
 const WEAK_PASSWORDS = /password|passwd|senha|secret|segredo|^(?:pass|pwd|user|usuario|username|root|foobared|hunter2|changeit|xyz|abc|test|teste|123|1234)$/i;
-const EXAMPLE_HOST = /@(?:[a-z0-9-]+\.)*(?:example|exemplo)\.(?:com|org|net|com\.br)\b|@[^\s/]*\.(?:example|invalid|test)\b/i;
+const EXAMPLE_HOST = /@(?:[a-z0-9-]+\.)*(?:example|exemplo)\.(?:com|org|net|com\.br)\b|@[^\s/@]*\.(?:example|invalid|test)\b/i;
 
 add('Bancos e conexões', [
   {
@@ -309,12 +309,12 @@ add('Bancos e conexões', [
   },
   {
     ids: [216], name: 'SQL Server (connection string)', severity: 'alta', group: 1,
-    pattern: /(?:Server|Data Source)=[^;'"\n]+;[^'"\n]*?(?:Password|Pwd)=([^;'"\n]{3,})/gi,
+    pattern: /(?:Server|Data Source)=[^;'"\n]{1,256};[^'"\n]{0,512}?(?:Password|Pwd)=([^;'"\n]{3,256})/gi,
     validate: (v) => !WEAK_PASSWORDS.test(v) && !isReference(v),
   },
   {
     ids: [217], name: 'JDBC com senha', severity: 'alta', group: 1,
-    pattern: /jdbc:[a-z0-9]+:[^\s'"`]*?[;?&](?:password|pwd)=([^;&\s'"`]{3,})/gi,
+    pattern: /jdbc:[a-z0-9]{1,32}:[^\s'"`]{0,512}?[;?&](?:password|pwd)=([^;&\s'"`]{3,256})/gi,
     validate: (v) => !WEAK_PASSWORDS.test(v) && !isReference(v),
   },
 ]);
@@ -374,7 +374,7 @@ add('Cripto e criptografia', [
   pem(238, 'Chave privada PKCS#8', 'PRIVATE KEY'),
   pem(239, 'Chave privada PKCS#8 criptografada', 'ENCRYPTED PRIVATE KEY', 'media'),
   pem(240, 'Chave privada PGP', 'PGP PRIVATE KEY BLOCK'),
-  { ids: [241], name: 'Chave PuTTY', severity: 'alta', pattern: /PuTTY-User-Key-File-\d+:\s*\S+[\s\S]{0,2000}?Private-Lines:/g },
+  { ids: [241], name: 'Chave PuTTY', severity: 'alta', pattern: /PuTTY-User-Key-File-\d{1,2}:[ \t]*[\w-]{1,64}(?:(?!PuTTY-User-Key-File-)[\s\S]){0,2000}?Private-Lines:/g },
   { ids: [242], name: 'age', severity: 'alta', pattern: /AGE-SECRET-KEY-1[02-9AC-HJ-NP-Z]{58}/g },
   {
     ids: [243], name: 'Endereço Bitcoin', severity: 'publica', generic: true,
@@ -405,7 +405,11 @@ add('Arquivos e genéricos', [
   {
     ids: [247], name: 'Header Basic com usuário e senha', severity: 'alta', group: 1, generic: true,
     pattern: /Authorization["'\]]{0,2}\s*[:=,]\s*["'`]?Basic\s+([A-Za-z0-9+/]{8,}={0,2})/gi,
-    validate: (v) => /^[\x20-\x7e]+:[\x20-\x7e]+$/.test(decodeBase64(v) ?? ''),
+    validate: (v) => {
+      const decoded = decodeBase64(v) ?? '';
+      const colon = decoded.indexOf(':');
+      return colon > 0 && colon < decoded.length - 1 && /^[\x20-\x7e]+$/.test(decoded);
+    },
   },
   { ids: [248], name: 'Okta (SSWS)', severity: 'alta', group: 1, pattern: /SSWS\s+(00[A-Za-z0-9_-]{40})(?![A-Za-z0-9])/g },
   { ids: [249], name: 'Kubeconfig (client-key-data)', severity: 'alta', group: 1, pattern: /client-key-data:\s*([A-Za-z0-9+/=]{40,})/g },
@@ -448,7 +452,7 @@ add('Sem prefixo conhecido', [
     // documentação é cheia de senhas de exemplo, e arquivos de lock são gerados por ferramenta
     // (`"cibertron-secrets": "dist/secrets-cli.js"`); as regras com formato próprio continuam valendo
     skipFiles: /\.(?:md|mdx|markdown|rst|adoc|txt)$|(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lock|composer\.lock|Gemfile\.lock|Cargo\.lock|poetry\.lock|Pipfile\.lock|go\.sum)$/i,
-    pattern: /(?<![A-Za-z0-9])((?:[A-Za-z0-9]+[_-])*(?:password|passwd|pwd|senha|secret|segredo|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?token|credential)s?)["']?\s*(?:=|:|=>)\s*["'`]([^"'`\s]{6,})["'`]/gi,
+    pattern: /(?<![A-Za-z0-9_-])((?:[A-Za-z0-9]+[_-])*(?:password|passwd|pwd|senha|secret|segredo|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?token|credential)s?)["']?\s*(?:=|:|=>)\s*["'`]([^"'`\s]{6,})["'`]/gi,
     validate: (v) => {
       if (isReference(v) || /^[./#@]|^https?:|^[a-z]+(?:[A-Z][a-z]+)*$|^[A-Z_]+$|^[a-z-]+$|^[a-z_]+$/.test(v)) return false;
       // caminho de arquivo (`dist/secrets-cli.js`, `certs/server.key`): aponta para o segredo, não é ele

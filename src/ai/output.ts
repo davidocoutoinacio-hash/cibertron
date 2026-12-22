@@ -40,7 +40,8 @@ function splitCode(text: string): Segment[] {
   for (const line of text.split(/(?<=\n)/)) {
     const bare = line.replace(/\n$/, '');
     if (!fence) {
-      const open = /^(`{3,}|~{3,})(.*)$/.exec(bare);
+      // [\s\S] e não `.`: `.` não casa \r nem \u2028, e aí `$` falha e a regex volta atrás (ReDoS)
+      const open = /^(`{3,}|~{3,})([\s\S]*)$/.exec(bare);
       // em cerca de crases, a linha de abertura não pode conter outra crase (senão não é cerca)
       if (open && !(open[1]!.startsWith('`') && open[2]!.includes('`'))) {
         flush(false);
@@ -111,8 +112,10 @@ function sanitizeProse(text: string, policy: UrlPolicy): string {
       .replaceAll('<', '&lt;')
       // destino de link/imagem inline: ](url "titulo")
       .replace(/(\]\(\s*)([^\s)]+)/g, (_, open, url) => open + (allowed(url, policy) ? url : blockedLink))
-      // definição por referência: [id]: url
-      .replace(/^([ \t>]*\[[^\]\n]+\]:\s*)(\S+)/gm, (_, open, url) => open + (allowed(url, policy) ? url : blockedLink))
+      // definição por referência: [id]: url (CommonMark: no máximo UMA quebra de linha antes da url;
+      // `\s*` atravessaria linhas sem limite e ficaria quadrática)
+      // ^ com /m também começa depois de \r, \u2028 e \u2029: o rótulo não pode atravessar nenhum deles
+      .replace(/^([ \t>]*\[[^\]\n\r\u2028\u2029]+\]:[ \t]*(?:\r?\n[ \t>]*)?)(\S+)/gm, (_, open, url) => open + (allowed(url, policy) ? url : blockedLink))
       // URLs soltas, que muitos renderizadores transformam em link
       .replace(/\b(?:https?|ftp|wss?|data):[^\s)\]"'`]+|\bwww\.[^\s)\]"'`]+/gi, (url) =>
         allowed(url, policy) ? url : '[link bloqueado]',

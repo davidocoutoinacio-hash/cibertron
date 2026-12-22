@@ -8,7 +8,8 @@ const SECRET_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
   ['stripe-key', /\b[rs]k_(live|test)_[A-Za-z0-9]{16,}/g],
   ['google-api-key', /\bAIza[0-9A-Za-z_-]{35}/g],
   ['slack-token', /\bxox[abprs]-[A-Za-z0-9-]{10,}/g],
-  ['jwt', /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g],
+  // começa só no início de um trecho (não a cada `-eyJ` dentro dele): linear, sem ReDoS
+  ['jwt', /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g],
   ['url-credentials', /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s:/@]{0,100}:[^\s/@]{1,200}@[^\s"']+/gi],
 ];
 

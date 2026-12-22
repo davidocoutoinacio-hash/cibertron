@@ -21,7 +21,7 @@ Agentes de IA tornaram barato varrer e explorar sistemas: o que levava dias de t
 **Premissa:** "detectar IA" pelo tráfego é pouco confiável, porque qualquer cabeçalho pode ser falsificado. Por isso a biblioteca aposta no que não depende de o atacante se declarar: **comportamento** (varredura de caminhos) e **engano** (iscas e armadilhas que só um atacante usaria). Quem cai numa isca se denuncia sem margem para falso positivo.
 
 > [!IMPORTANT]
-> **Status: experimental (0.x).** Coberto por 137 testes automatizados, testes de mutação e um teste com Redis real, mas ainda **não validado em produção de terceiros**. Comece com `mode: 'monitor'` (registra tudo e não bloqueia nada), observe os eventos por alguns dias e só então ligue o modo `enforce`.
+> **Status: experimental (0.x).** Coberto por 143 testes automatizados, testes de mutação e um teste com Redis real, mas ainda **não validado em produção de terceiros**. Comece com `mode: 'monitor'` (registra tudo e não bloqueia nada), observe os eventos por alguns dias e só então ligue o modo `enforce`.
 
 > [!NOTE]
 > **Só defesa.** Tudo acontece dentro do seu próprio sistema. Não há contra-ataque, não há código de exploração, e o IP registrado é o último salto (o que chega ao seu servidor), tratado como dado pessoal (LGPD).
@@ -610,7 +610,7 @@ npx cibertron-secrets . || exit 1
 
 **Repositório de terceiros.** O `.git/config` de um repositório pode mandar o git executar programas. Por isso o scanner anula, em toda chamada ao git, o que executa algo nos comandos de leitura (`core.fsmonitor`, hooks, pager, verificação de assinatura). Com `--fetch-prs`, se o próprio repositório configura algo que roda no `git fetch` (ajudante de credenciais, `core.sshCommand`, `remote.*.uploadpack`), as PRs não são buscadas e o motivo aparece. Num repositório seu, `--trust-repo-config` libera. Num repositório de terceiros, prefira um clone novo: o `git clone` não copia o `.git/config` de quem o enviou.
 
-**Limites.** Formatos sem prefixo dependem do nome da variável. A seed phrase é reconhecida pelo formato (12 a 24 palavras com contexto), sem conferir a lista de palavras BIP-39. Não varre objetos soltos (commits que nenhuma referência nem o reflog alcançam) nem PRs de outros remotos além do indicado. Arquivos binários e maiores que `--max-size` (1 MB) são pulados.
+**Limites.** Formatos sem prefixo dependem do nome da variável. A seed phrase é reconhecida pelo formato (12 a 24 palavras com contexto), sem conferir a lista de palavras BIP-39. Não varre objetos soltos (commits que nenhuma referência nem o reflog alcançam) nem PRs de outros remotos além do indicado. Arquivos binários e maiores que `--max-size` (1 MB) são pulados. Um arquivo com mais de 1.000 achados para de ser analisado no milésimo (é um despejo gerado, e o CI já falha).
 
 Também por código: `import { scanDirectory, scanHistory, scanText } from 'cibertron/scanner'`.
 
@@ -780,9 +780,10 @@ Nenhum ciclo é permitido. O motor recebe relógio, armazenamento e eventos por 
 ```sh
 npm install
 npm run check     # tipos + lint + arquitetura + testes + cibertron-secrets no próprio repositório (o mesmo que o CI roda)
-npm test          # 137 testes: 18 de credenciais (9 de formatos, 9 com repositórios git reais), 9 de termos, 9 de buscadores, 12 labirinto, 13 adaptativo,
+npm test          # 143 testes: 18 de credenciais (9 de formatos, 9 com repositórios git reais), 9 de termos, 9 de buscadores, 6 de ReDoS, 12 labirinto, 13 adaptativo,
                   # 13 cuidadoso, 5 volume, 15 multi-instância, 1 com Redis real
                   # (o de Redis real sobe um redis-server temporário com senha e ACL; é pulado se não houver)
+npm run check:redos  # todas as expressões regulares contra ReDoS (recheck + medição; ~2 min, também no CI)
 npm run coverage  # cobertura (hoje: 97% das linhas, 89% dos ramos)
 npm run build
 ```

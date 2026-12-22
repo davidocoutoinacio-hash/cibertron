@@ -14,7 +14,7 @@ export function entropy(value: string): number {
 }
 
 const PLACEHOLDER =
-  /example|exemplo|xxxx|your[_-]?(?:api|key|token|secret|pass)|seu[_-]|sua[_-]|placeholder|changeme|change[_-]me|dummy|redacted|replace[_-]?me|insira|coloque|<[^>]*>|\$\{|\{\{|%s|\*{3}|\.{3}|…/i;
+  /example|exemplo|xxxx|your[_-]?(?:api|key|token|secret|pass)|seu[_-]|sua[_-]|placeholder|changeme|change[_-]me|dummy|redacted|replace[_-]?me|insira|coloque|<[^<>]*>|\$\{|\{\{|%s|\*{3}|\.{3}|…/i;
 
 /** Valor de exemplo, modelo ou mascarado (não é segredo real). */
 export function isPlaceholder(value: string): boolean {

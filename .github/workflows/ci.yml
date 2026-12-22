@@ -32,6 +32,10 @@ jobs:
       - run: npm run coverage
       - name: Credenciais no código e no histórico
         run: node src/secrets-cli.ts . --history
+      # ~2 min; o resultado não depende da versão do Node, então roda numa só
+      - name: Expressões regulares (ReDoS)
+        if: matrix.node == '26'
+        run: npm run check:redos
       - run: npm run build
       - name: Entradas do pacote
         run: node --input-type=module -e "for (const s of ['cibertron','cibertron/redis','cibertron/ai','cibertron/scanner']) await import(s)"

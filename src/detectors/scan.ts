@@ -134,7 +134,13 @@ export function normalizePath(raw: string): { path: string; full: string; malfor
     .replace(/\\/g, '/')
     .replace(/\/{2,}/g, '/');
   if (!path.startsWith('/')) path = `/${path}`;
-  if (path.length > 1) path = path.replace(/\/+$/, '') || '/';
+  // laço e não `/\/+$/`: a regex é quadrática numa sequência de barras (hoje a linha acima já as
+  // junta, mas a proteção não pode depender da ordem das linhas)
+  if (path.length > 1) {
+    let end = path.length;
+    while (end > 1 && path.charCodeAt(end - 1) === 47) end--;
+    path = path.slice(0, end);
+  }
   return { path: path.slice(0, 256), full: decode(target).toLowerCase(), malformed };
 }
 
